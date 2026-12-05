@@ -136,7 +136,9 @@ struct ConflictDetailView: View {
                         .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                 }
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L10n.conflictChoiceValue(source, value))
