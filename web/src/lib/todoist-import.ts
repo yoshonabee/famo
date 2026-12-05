@@ -64,6 +64,8 @@ export function warningText(t: Translator, warning: ImportWarning) {
       return t('importWarningDescriptionTruncated', detail)
     case 'links_truncated':
       return t('importWarningLinksTruncated', detail)
+    case 'link_too_long':
+      return t('importWarningLinkTooLong', detail)
     default:
       return warning.code
   }

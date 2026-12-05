@@ -817,8 +817,12 @@ export const messages = {
     'Description too long; shortened: {1}',
   ],
   importWarningLinksTruncated: [
-    '連結過多，只保留前 20 個：{1}',
-    'Too many links; kept the first 20: {1}',
+    '連結過多，只保留前 100 個：{1}',
+    'Too many links; kept the first 100: {1}',
+  ],
+  importWarningLinkTooLong: [
+    '連結網址過長，已略過該連結：{1}',
+    'Link URL too long; skipped it: {1}',
   ],
   importErrorNotTodoist: [
     '這不是 Todoist 匯出的 CSV（缺少 TYPE 與 CONTENT 欄位）',

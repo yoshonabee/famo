@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -244,7 +245,7 @@ func TestTodoistCSVRejectsUnusableFiles(t *testing.T) {
 }
 
 func TestTodoistCSVHandlesBOMColumnOrderAndLimits(t *testing.T) {
-	long := strings.Repeat("長", 250)
+	long := strings.Repeat("長", tasks.MaxTitleRunes+50)
 	data := "\xef\xbb\xbfCONTENT,priority,Type\n" + long + ",2,task\n"
 	b := readOne(t, TodoistCSV{FileName: `C:\exports\Work stuff.CSV`, Data: []byte(data)}, Options{Locale: "en"})
 	if b.Project != "Work stuff" || len(b.Tasks) != 1 {
@@ -268,12 +269,18 @@ func TestTodoistCSVHandlesBOMColumnOrderAndLimits(t *testing.T) {
 		t.Fatalf("warnings %+v", b.Warnings)
 	}
 
+	longLink := "TYPE,CONTENT,DESCRIPTION\ntask,Long link,\"[x](https://example.com/" + strings.Repeat("a", tasks.MaxLinkURLRunes) + ")\"\n"
+	b = readOne(t, TodoistCSV{FileName: "long-link.csv", Data: []byte(longLink)}, Options{Locale: "en"})
+	if len(b.Tasks[0].Links) != 0 || len(b.Warnings) != 1 || b.Warnings[0].Code != "link_too_long" {
+		t.Fatalf("long link %+v %+v", b.Tasks[0].Links, b.Warnings)
+	}
+
 	var many strings.Builder
 	many.WriteString("TYPE,CONTENT,DESCRIPTION\ntask,Links,\"")
 	for i := 0; i < tasks.MaxLinksPerTask+3; i++ {
-		many.WriteString("[l](https://example.com/" + string(rune('a'+i)) + ") ")
+		many.WriteString("[l](https://example.com/" + strconv.Itoa(i) + ") ")
 	}
-	many.WriteString("[dup](https://example.com/a)\"\n")
+	many.WriteString("[dup](https://example.com/0)\"\n")
 	b = readOne(t, TodoistCSV{FileName: "links.csv", Data: []byte(many.String())}, Options{Locale: "en"})
 	if len(b.Tasks[0].Links) != tasks.MaxLinksPerTask || len(b.Warnings) != 1 || b.Warnings[0].Code != "links_truncated" {
 		t.Fatalf("links %d warnings %+v", len(b.Tasks[0].Links), b.Warnings)

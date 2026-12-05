@@ -12,14 +12,18 @@ import (
 	"unicode/utf8"
 )
 
-// Field limits that importers must respect. Titles match the 200 character
-// limit of the task title inputs. Descriptions are capped so one imported
-// task cannot make the synced document unreasonably large.
+// Field limits that importers must respect. They match the shared sync field
+// limits (title 500, description 50,000, 100 links, URL 4,096, Project name
+// 80), counted in Unicode code points.
+//
+// TODO: replace these with the shared limit constants once the sync limits
+// change (PR #61) is merged.
 const (
-	MaxTitleRunes       = 200
-	MaxDescriptionRunes = 20000
+	MaxTitleRunes       = 500
+	MaxDescriptionRunes = 50000
 	MaxProjectNameRunes = 80
-	MaxLinksPerTask     = 20
+	MaxLinksPerTask     = 100
+	MaxLinkURLRunes     = 4096
 )
 
 // importSchema records which external item produced which task so a repeated
@@ -126,7 +130,7 @@ func (s *Store) ImportTasks(ctx context.Context, groups []ImportGroup, dryRun bo
 				return nil, fmt.Errorf("%w：%v", ErrInvalid, err)
 			}
 			if utf8.RuneCountInString(task.Title) > MaxTitleRunes || utf8.RuneCountInString(task.Description) > MaxDescriptionRunes ||
-				len(task.Links) > MaxLinksPerTask || strings.ContainsAny(task.Title, "\r\n") {
+				len(task.Links) > MaxLinksPerTask || strings.ContainsAny(task.Title, "\r\n") || tooLongLink(task.Links) {
 				return nil, fmt.Errorf("%w：任務內容超過長度限制", ErrInvalid)
 			}
 			raw, err := json.Marshal(task)
@@ -158,4 +162,13 @@ func importProjectName(name string) (string, error) {
 		return "", fmt.Errorf("%w：Project 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
 	}
 	return name, nil
+}
+
+func tooLongLink(links []Link) bool {
+	for _, l := range links {
+		if utf8.RuneCountInString(l.URL) > MaxLinkURLRunes {
+			return true
+		}
+	}
+	return false
 }

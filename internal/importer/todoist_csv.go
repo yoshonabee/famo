@@ -294,6 +294,10 @@ func (c TodoistCSV) Read(ctx context.Context, opts Options) ([]Batch, error) {
 			if err != nil || u.Host == "" || seen[raw] {
 				continue
 			}
+			if utf8.RuneCountInString(raw) > tasks.MaxLinkURLRunes {
+				batch.Warnings = append(batch.Warnings, Warning{File: c.FileName, Code: "link_too_long", Detail: clip(d.item.Title, 80)})
+				continue
+			}
 			seen[raw] = true
 			if len(d.item.Links) == tasks.MaxLinksPerTask {
 				batch.Warnings = append(batch.Warnings, Warning{File: c.FileName, Code: "links_truncated", Detail: clip(d.item.Title, 80)})

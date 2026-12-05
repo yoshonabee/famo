@@ -81,6 +81,7 @@ func TestImportTasksIsAtomic(t *testing.T) {
 		"long description": {{ProjectName: "New", Items: []ImportItem{good, {Key: "k2", Title: "x", Description: strings.Repeat("a", MaxDescriptionRunes+1)}}}},
 		"missing key":      {{ProjectName: "New", Items: []ImportItem{good, {Title: "x"}}}},
 		"bad project name": {{ProjectName: "two\nlines", Items: []ImportItem{good}}},
+		"long link":        {{ProjectName: "New", Items: []ImportItem{good, {Key: "k2", Title: "x", Links: []Link{{URL: "https://example.com/" + strings.Repeat("a", MaxLinkURLRunes)}}}}}},
 		"too many links":   {{ProjectName: "New", Items: []ImportItem{good, {Key: "k2", Title: "x", Links: make([]Link, MaxLinksPerTask+1)}}}},
 	}
 	for name, groups := range cases {
