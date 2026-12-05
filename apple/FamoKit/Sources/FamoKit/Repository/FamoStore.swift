@@ -43,6 +43,7 @@ public final class FamoStore: Sendable {
             scheduledDate: input.scheduledDate, projectID: input.projectID, description: input.description,
             createdAt: now, updatedAt: now, version: 1, links: links)
         try TaskRules.validate(task)
+        try SyncLimits.check(task)
         let document = try JSON.encode(task)
         try writer.write { db in
             try db.execute(sql: """

@@ -142,7 +142,7 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 
 ## 限制、配額與壓縮
 
-欄位上限定義在 [protocol-v1.json](../sync/protocol-v1.json) 的 `limits`，Worker、Mac 同步程序和本機任務 API 使用同一組數值。長度以 Unicode code point 計算：任務名稱 500、說明 50,000、每個任務最多 100 個連結、每個連結網址 4,096、Project 與 Board 名稱各 80。本機建立或修改任務時就會檢查，因此 Mac 不會產生同步端拒絕的資料。早期版本留下的超長欄位在未變更時仍可編輯其他欄位；同步程序遇到這類任務會在本機標為 HTTP 422 `limit_exceeded`，不會送出。
+欄位上限定義在 [protocol-v1.json](../sync/protocol-v1.json) 的 `limits`，Worker、Mac 同步程序、本機任務 API 和 iOS 用戶端使用同一組數值。長度以 Unicode code point 計算：任務名稱 500、說明 50,000、每個任務最多 100 個連結、每個連結網址 4,096、Project 與 Board 名稱各 80。本機建立或修改任務時就會檢查，因此 Mac 不會產生同步端拒絕的資料。早期版本留下的超長欄位在未變更時仍可編輯其他欄位；同步程序遇到這類任務會在本機標為 HTTP 422 `limit_exceeded`，不會送出。
 
 每個帳號有以下配額，可在 `wrangler.local.jsonc` 的 `vars` 調整，填 `"0"` 表示不限制：
 
@@ -155,7 +155,7 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 
 刪除任務一律接受，讓帳號超過配額時仍能釋放空間。批次寫入以整批計算淨增加的任務數。
 
-同步 API（`push`、`push-batch`、`pull`、`collections`）使用 [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) binding 限速：`SYNC_ACCOUNT_RATE_LIMITER` 依帳號計數，預設每 60 秒 600 次；`SYNC_IP_RATE_LIMITER` 依用戶端 IP 計數，預設每 60 秒 1,200 次，並在驗證身分前檢查。這個 binding 在各 Cloudflare 據點分別計數，屬於近似限制，不必為每個請求多呼叫一次 Durable Object。超過時回傳 HTTP 429、`Retry-After`（`SYNC_RATE_LIMIT_RETRY_AFTER`，預設 60 秒）和 `{code:"rate_limited"}`。Mac 會在等待期間停止所有同步請求，包括本機寫入和 WebSocket 通知觸發的同步；回應沒有 `Retry-After` 時，從 5 秒起倍增，最多 5 分鐘。範本中的 `namespace_id` 在同一個 Cloudflare 帳號內需唯一。移除 binding 即停用該項限制。CI 可用 `FAMO_SYNC_ACCOUNT_RATE_LIMIT`、`FAMO_SYNC_IP_RATE_LIMIT` 調整次數（`0` 表示移除），並用 `FAMO_SYNC_MAX_TASKS` 等 `FAMO_` 前綴變數覆寫上表設定。
+同步 API（`push`、`push-batch`、`pull`、`collections`）使用 [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) binding 限速：`SYNC_ACCOUNT_RATE_LIMITER` 依帳號計數，預設每 60 秒 600 次；`SYNC_IP_RATE_LIMITER` 依用戶端 IP 計數，預設每 60 秒 1,200 次，並在驗證身分前檢查。這個 binding 在各 Cloudflare 據點分別計數，屬於近似限制，不必為每個請求多呼叫一次 Durable Object。超過時回傳 HTTP 429、`Retry-After`（`SYNC_RATE_LIMIT_RETRY_AFTER`，預設 60 秒）和 `{code:"rate_limited"}`。Mac 會在等待期間停止所有同步請求，包括本機寫入和 WebSocket 通知觸發的同步；回應沒有 `Retry-After` 時，從 5 秒起倍增，最多 5 分鐘。iOS 用戶端同樣在 `Retry-After` 期間不送出請求，手動同步也一樣。範本中的 `namespace_id` 在同一個 Cloudflare 帳號內需唯一。移除 binding 即停用該項限制。CI 可用 `FAMO_SYNC_ACCOUNT_RATE_LIMIT`、`FAMO_SYNC_IP_RATE_LIMIT` 調整次數（`0` 表示移除），並用 `FAMO_SYNC_MAX_TASKS` 等 `FAMO_` 前綴變數覆寫上表設定。
 
 `sync_changes` 會定期壓縮。帳號每次寫入成功後，Worker 在背景檢查距上次壓縮是否已超過 `SYNC_COMPACTION_INTERVAL_SECONDS`（預設一天）：
 
@@ -163,7 +163,7 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 - 已刪除任務的最新版本（tombstone）保留 `SYNC_TOMBSTONE_RETENTION_DAYS`（預設 180 天，且不短於前一項），讓離線裝置仍能收到刪除結果。到期後連同任務紀錄一起清除，帳號的壓縮水位 `compacted_through` 記錄被清除的最高序號。
 - Projects 和 Boards 只保留最近 50 個集合版本。
 
-游標低於壓縮水位的裝置可能錯過了已清除的刪除紀錄。`pull` 會回傳 HTTP 410 `{code:"resync_required",horizon}`，裝置需從游標 0 完整重新下載。Mac 會保留待送異動，重設游標後逐頁拉取全部任務，到達最後一頁時，把先前從伺服器收過、但伺服器已不再有的任務移到「最近刪除」。這些任務若仍有待送異動或未解決的衝突，則照常走推送和衝突流程。每次完成重新下載，Mac 會記錄移到「最近刪除」的任務數和完成時間，`famo sync status` 的 `last_resync` 會列出 `moved_to_recently_deleted` 和 `finished_at`，同步紀錄也會寫入一行訊息。數量大於 0 時，Mac 同步燈號的提示會顯示「重新同步時，已將 N 個伺服器上已不存在的任務移到『最近刪除』」，可在 7 天內從「最近刪除」還原。手機網頁收到 410 時同樣從頭下載並替換任務清單。超過壓縮保留期才重送的舊操作 ID 不再能比對原始回應，會依版本檢查回傳 409。
+游標低於壓縮水位的裝置可能錯過了已清除的刪除紀錄。`pull` 會回傳 HTTP 410 `{code:"resync_required",horizon}`，裝置需從游標 0 完整重新下載。Mac 會保留待送異動，重設游標後逐頁拉取全部任務，到達最後一頁時，把先前從伺服器收過、但伺服器已不再有的任務移到「最近刪除」。這些任務若仍有待送異動或未解決的衝突，則照常走推送和衝突流程。每次完成重新下載，Mac 會記錄移到「最近刪除」的任務數和完成時間，`famo sync status` 的 `last_resync` 會列出 `moved_to_recently_deleted` 和 `finished_at`，同步紀錄也會寫入一行訊息。數量大於 0 時，Mac 同步燈號的提示會顯示「重新同步時，已將 N 個伺服器上已不存在的任務移到『最近刪除』」，可在 7 天內從「最近刪除」還原。手機網頁收到 410 時同樣從頭下載並替換任務清單。iOS 用戶端的處理與 Mac 相同，數量大於 0 時會在同步設定中顯示同樣的訊息。超過壓縮保留期才重送的舊操作 ID 不再能比對原始回應，會依版本檢查回傳 409。
 
 升級到含這些功能的版本時，先套用 D1 migration `0003_limits.sql`，它會為既有資料建立時間戳和帳號計數，再部署 Worker。手動維護 `wrangler.local.jsonc` 的部署，請從範本合併 `ratelimits` 和新的 `SYNC_*` 變數；未設定的變數使用上表預設值，沒有 `ratelimits` 時不限速。
 

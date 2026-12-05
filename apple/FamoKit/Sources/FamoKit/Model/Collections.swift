@@ -64,8 +64,11 @@ public struct Board: Codable, Hashable, Sendable, Identifiable {
 enum CollectionRules {
     static func name(_ raw: String, kind: String) throws -> String {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.isEmpty || name.count > 80 || name.contains(where: { "\u{0}\r\n".contains($0) }) {
-            throw FamoError.invalid("\(kind) names must be 1 to 80 characters on one line")
+        let limit = kind == "Board" ? SyncLimits.boardNameMaxLength : SyncLimits.projectNameMaxLength
+        // Count code points, like the Worker and the Go client.
+        if name.isEmpty || SyncLimits.length(name) > limit
+            || name.unicodeScalars.contains(where: { "\u{0}\r\n".unicodeScalars.contains($0) }) {
+            throw FamoError.invalid("\(kind) names must be 1 to \(limit) characters on one line")
         }
         return name
     }

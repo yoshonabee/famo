@@ -11,6 +11,9 @@ public enum SyncClientError: Error, Equatable, Sendable, LocalizedError {
     case http(status: Int, request: String)
     case accountMismatch
     case malformed(String)
+    /// The pull cursor is older than the server's compaction horizon
+    /// (`resync_required`); the client downloads the whole history again.
+    case resyncRequired
 
     public var errorDescription: String? {
         switch self {
@@ -19,6 +22,7 @@ public enum SyncClientError: Error, Equatable, Sendable, LocalizedError {
         case .http(let status, let request): "\(request) returned HTTP \(status)"
         case .accountMismatch: "The sync response account does not match the configured account"
         case .malformed(let what): "Malformed sync response: \(what)"
+        case .resyncRequired: "The sync cursor is older than the server's compaction horizon"
         }
     }
 }
@@ -159,7 +163,7 @@ public actor SyncClient {
         case 409:
             try store.conflictCollectionSync(op, remote: try decode(CollectionConflictResponse.self, response).current)
         case _ where isOwnRejection(response):
-            try store.rejectCollectionSync(op, status: response.status)
+            try store.rejectCollectionSync(op, status: response.status, code: errorCode(response))
         default:
             throw SyncClientError.http(status: response.status, request: "Project and Board push")
         }
@@ -181,12 +185,18 @@ public actor SyncClient {
 
     /// Sends a batch when possible. Returns how many leading operations were handled.
     func pushGroup(_ ops: [SyncOperation]) async throws -> Int {
+        // The Worker enforces the same field limits. Pausing the task locally
+        // avoids a request that is certain to fail.
+        if SyncLimits.violation(ops[0].task) != nil {
+            try store.recordSyncRejection(ops[0], status: 422, code: "limit_exceeded")
+            return 1
+        }
         var size = #"{"operations":[]}"#.utf8.count
         var group: [SyncOperation] = []
         for op in ops {
             // A lost batch response may have committed; replay such operations
             // individually so replayed IDs never mix with fresh ones.
-            if op.previouslyAttempted { break }
+            if op.previouslyAttempted || SyncLimits.violation(op.task) != nil { break }
             let length = try JSON.data(op).count
             if size + length + 1 > Self.maxBatchBytes { break }
             size += length + 1
@@ -242,7 +252,7 @@ public actor SyncClient {
             }
             try store.recordSyncConflict(op, remote: current)
         case _ where isOwnRejection(response):
-            try store.recordSyncRejection(op, status: response.status)
+            try store.recordSyncRejection(op, status: response.status, code: errorCode(response))
         default:
             throw SyncClientError.http(status: response.status, request: "Sync push for task \(op.taskID)")
         }
@@ -253,8 +263,21 @@ public actor SyncClient {
     func pull() async throws -> Bool {
         var cursor = try store.syncCursor()
         for _ in 0..<10 {
-            let (next, more) = try await pullPage(after: cursor)
-            if !more { return false }
+            let next: Int64
+            let more: Bool
+            do {
+                (next, more) = try await pullPage(after: cursor)
+            } catch SyncClientError.resyncRequired where cursor > 0 {
+                // Changes this device never saw were compacted. Download the
+                // whole history again; `finishSyncResync` reconciles at the end.
+                try store.beginSyncResync()
+                cursor = 0
+                continue
+            }
+            if !more {
+                if try store.finishSyncResync() > 0 { localDataChanged = true }
+                return false
+            }
             cursor = next
         }
         return true
@@ -262,6 +285,10 @@ public actor SyncClient {
 
     func pullPage(after cursor: Int64) async throws -> (Int64, Bool) {
         let response = try await request("GET", "/api/sync/pull?after=\(cursor)")
+        if response.status == 410, response.header(Self.accountHeader) == configuration.account,
+           errorCode(response) == "resync_required" {
+            throw SyncClientError.resyncRequired
+        }
         guard response.status == 200 else { throw SyncClientError.http(status: response.status, request: "Sync pull") }
         let body = try decode(PullResponse.self, response)
         var last = cursor
@@ -284,6 +311,13 @@ public actor SyncClient {
     /// this account's Worker (not, for example, an intermediary).
     func isOwnRejection(_ response: SyncHTTPResponse) -> Bool {
         [400, 413, 422].contains(response.status) && response.header(Self.accountHeader) == configuration.account
+    }
+
+    /// The protocol error `code` of an error response, or "" if it has none.
+    func errorCode(_ response: SyncHTTPResponse) -> String {
+        struct ErrorBody: Decodable { var code: String? }
+        guard response.body.count <= Self.maxResponseBytes else { return "" }
+        return (try? JSONDecoder().decode(ErrorBody.self, from: response.body))?.code ?? ""
     }
 
     func request(_ method: String, _ path: String, body: Data? = nil) async throws -> SyncHTTPResponse {

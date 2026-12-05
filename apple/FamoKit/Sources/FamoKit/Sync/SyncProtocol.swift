@@ -223,6 +223,16 @@ public struct SyncConflict: Hashable, Sendable {
 public struct SyncRejection: Hashable, Sendable {
     public var taskID: String
     public var status: Int
+    /// The protocol error code, such as `limit_exceeded` or `quota_exceeded`;
+    /// empty for a plain HTTP error.
+    public var code: String = ""
+}
+
+/// The last completed full download after the server compacted history.
+public struct SyncResyncReport: Hashable, Sendable {
+    /// Tasks moved to Recently Deleted because the server no longer had them.
+    public var movedToRecentlyDeleted: Int
+    public var finishedAt: Timestamp
 }
 
 public struct CollectionConflict: Hashable, Sendable {
@@ -237,6 +247,8 @@ public struct CollectionSyncStatus: Hashable, Sendable {
     public var pending: Bool
     public var conflict: CollectionConflict?
     public var rejection: Int
+    /// The protocol error code of the rejection, such as `quota_exceeded`.
+    public var rejectionCode: String = ""
 }
 
 public struct SyncStatus: Hashable, Sendable {
@@ -247,8 +259,17 @@ public struct SyncStatus: Hashable, Sendable {
     public var conflicts: [SyncConflict] = []
     public var rejections: [SyncRejection] = []
     public var collections: CollectionSyncStatus?
+    public var lastResync: SyncResyncReport?
 
     public init() {}
+
+    /// The distinct protocol error codes of rejected task, Project, and Board
+    /// changes, sorted. An empty code means a plain HTTP error.
+    public var rejectionCodes: [String] {
+        var codes = Set(rejections.map(\.code))
+        if let collections, collections.rejection != 0 { codes.insert(collections.rejectionCode) }
+        return codes.sorted()
+    }
 
     public var isBound: Bool { !url.isEmpty }
 }

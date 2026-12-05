@@ -95,6 +95,7 @@ swift test --package-path apple/FamoKit
 - 衝突的逐欄解決：差異欄位、合併後以遠端版本為基準送出並同步到另一台裝置、過期的檢視被拒絕、全部解決。
 - 搜尋分組、Board 篩選、統計與網頁版一致、最近刪除的剩餘天數、批次操作全有或全無，以及 `AppModel` 的批次、Board、Project 排序、復原與觸覺回饋。
 - 離線佇列在重開資料庫後仍保留、遺失回應時以相同操作 ID 重送、HTTP 429 依 `Retry-After` 暫停、批次送出、分頁拉取、拒絕單筆任務不阻擋其他任務，以及 Project 與 Board 集合的同步與衝突。
+- `limits` 與 `limit_cases` 的欄位上限套用到本機寫入；超過上限的舊任務在本機標為 `limit_exceeded` 而不送出；`errors` 中各錯誤回應的處理：保留拒絕代碼、429 暫停，以及 410 `resync_required` 時從頭重新下載，並把伺服器已不存在的任務移到最近刪除。
 
 也可以對本機 Worker 跑雙裝置整合測試。從 `sync/` 依 [docs/sync.md](../docs/sync.md#本機驗證) 啟動 `wrangler dev` 後：
 

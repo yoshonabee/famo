@@ -11,6 +11,7 @@ extension FamoStore {
         var pending: CollectionOperation?
         var conflict: SyncCollections?
         var rejection = 0
+        var rejectionCode = ""
     }
 
     /// Persists the push (if any) before it can be sent. Returns the operation
@@ -82,8 +83,11 @@ extension FamoStore {
         }
     }
 
-    public func rejectCollectionSync(_ op: CollectionOperation, status: Int) throws {
-        try updateCollectionOperation(op.operationID) { _, state in state.rejection = status }
+    public func rejectCollectionSync(_ op: CollectionOperation, status: Int, code: String = "") throws {
+        try updateCollectionOperation(op.operationID) { _, state in
+            state.rejection = status
+            state.rejectionCode = code
+        }
     }
 
     /// Resolves a collection conflict the user reviewed via `SyncStatus.collections.conflict`.
@@ -126,22 +130,25 @@ extension FamoStore {
 
     static func readCollectionState(_ db: Database) throws -> CollectionSyncState {
         var state = CollectionSyncState()
-        guard let row = try Row.fetchOne(db, sql: "SELECT baseline,pending,conflict,rejection FROM sync_collections WHERE id=1")
+        guard let row = try Row.fetchOne(db, sql: "SELECT baseline,pending,conflict,rejection,rejection_code FROM sync_collections WHERE id=1")
         else { return state }
         state.baseline = try JSON.decode(SyncCollections.self, from: row["baseline"] as String)
         state.pending = try (row["pending"] as String?).map { try JSON.decode(CollectionOperation.self, from: $0) }
         state.conflict = try (row["conflict"] as String?).map { try JSON.decode(SyncCollections.self, from: $0) }
         state.rejection = row["rejection"]
+        state.rejectionCode = row["rejection_code"]
         return state
     }
 
     static func saveCollectionState(_ db: Database, _ state: CollectionSyncState) throws {
         try db.execute(sql: """
-            INSERT INTO sync_collections(id,baseline,pending,conflict,rejection) VALUES(1,?,?,?,?)
+            INSERT INTO sync_collections(id,baseline,pending,conflict,rejection,rejection_code) VALUES(1,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET baseline=excluded.baseline,pending=excluded.pending,
-                conflict=excluded.conflict,rejection=excluded.rejection
+                conflict=excluded.conflict,rejection=excluded.rejection,rejection_code=excluded.rejection_code
             """, arguments: [try JSON.encode(state.baseline), try state.pending.map(JSON.encode),
-                             try state.conflict.map(JSON.encode), state.rejection])
+                             try state.conflict.map(JSON.encode), state.rejection,
+                             // Every path that clears the rejection also clears its code.
+                             state.rejection == 0 ? "" : state.rejectionCode])
     }
 
     static func collectionStatus(_ db: Database) throws -> CollectionSyncStatus {
@@ -149,7 +156,7 @@ extension FamoStore {
         let local = try readCollectionContent(db)
         var status = CollectionSyncStatus(
             version: state.baseline.version, pending: state.pending != nil || local != state.baseline.content,
-            conflict: nil, rejection: state.rejection)
+            conflict: nil, rejection: state.rejection, rejectionCode: state.rejectionCode)
         if let remote = state.conflict {
             status.conflict = CollectionConflict(local: local, remote: remote, localToken: try collectionToken(local))
         }

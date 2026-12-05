@@ -120,6 +120,27 @@ extension AppModel {
         syncStatus.conflicts.count + (syncStatus.collections?.conflict == nil ? 0 : 1)
     }
 
+    /// One message per kind of rejected change, like the web sync details.
+    public var syncRejectionMessages: [String] {
+        var messages: [String] = []
+        for code in syncStatus.rejectionCodes {
+            let message = switch code {
+            case "limit_exceeded": L10n.syncRejectedLimit
+            case "quota_exceeded": L10n.syncRejectedQuota
+            default: L10n.syncRejectedOther
+            }
+            if !messages.contains(message) { messages.append(message) }
+        }
+        return messages
+    }
+
+    /// Reports tasks a full resync moved to Recently Deleted, if any.
+    public var syncResyncMessage: String? {
+        guard let report = syncStatus.lastResync, report.movedToRecentlyDeleted > 0 else { return nil }
+        return L10n.syncResyncMoved(
+            report.movedToRecentlyDeleted, report.finishedAt.date.formatted(date: .abbreviated, time: .shortened))
+    }
+
     public func conflict(taskID: String) -> SyncConflict? {
         syncStatus.conflicts.first { $0.taskID == taskID }
     }

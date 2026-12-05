@@ -31,6 +31,9 @@ final class FakeWorker: SyncTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var tasks: [String: FamoTask] = [:]
     private var log: [SyncChange] = []
+    private var lastSequence: Int64 = 0
+    /// The highest purged tombstone sequence (`compacted_through`).
+    private var horizon: Int64 = 0
     private var receipts: [String: Receipt] = [:]
     private var collections = SyncCollections(version: 0, content: CollectionContent())
     private var collectionReceipts: [String: SyncHTTPResponse] = [:]
@@ -44,6 +47,19 @@ final class FakeWorker: SyncTransport, @unchecked Sendable {
     var changeLog: [SyncChange] { locked { log } }
     var remoteCollections: SyncCollections { locked { collections } }
     func requests(path prefix: String) -> [Request] { locked { requests.filter { $0.path.hasPrefix(prefix) } } }
+
+    /// Compacts history like `sync/src/compaction.ts` with zero retention:
+    /// purges tombstones, raising the horizon past them, and drops changes
+    /// that are no longer the current version of their task.
+    func compact() {
+        locked {
+            for (id, task) in tasks where task.deletedAt != nil {
+                if let change = log.last(where: { $0.task.id == id }) { horizon = max(horizon, change.sequence) }
+                tasks[id] = nil
+            }
+            log = log.filter { tasks[$0.task.id]?.version == $0.task.version }
+        }
+    }
 
     private func locked<T>(_ body: () throws -> T) rethrows -> T {
         lock.lock()
@@ -129,7 +145,8 @@ final class FakeWorker: SyncTransport, @unchecked Sendable {
     }
 
     private func accept(_ task: FamoTask) -> SyncChange {
-        let change = SyncChange(sequence: Int64(log.count + 1), task: task)
+        lastSequence += 1
+        let change = SyncChange(sequence: lastSequence, task: task)
         log.append(change)
         tasks[task.id] = task
         return change
@@ -169,6 +186,13 @@ final class FakeWorker: SyncTransport, @unchecked Sendable {
         let query = URLComponents(string: path)?.queryItems ?? []
         guard let after = query.first(where: { $0.name == "after" }).flatMap({ Int64($0.value ?? "") }), after >= 0 else {
             return error(400, "Invalid cursor")
+        }
+        if after > 0 && after < horizon {
+            let body: [String: Any] = [
+                "error": "Cursor is older than the compaction horizon", "code": "resync_required", "horizon": horizon,
+            ]
+            return SyncHTTPResponse(status: 410, headers: [SyncClient.accountHeader: Self.account],
+                                    body: try! JSONSerialization.data(withJSONObject: body))
         }
         let limit = query.first(where: { $0.name == "limit" }).flatMap { Int($0.value ?? "") } ?? pageSize
         let remaining = log.filter { $0.sequence > after }
