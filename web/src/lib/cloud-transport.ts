@@ -94,11 +94,44 @@ export async function syncRequest<T>(endpoint: string, body?: object) {
   if (response.status === 409) throw new CloudConflict(data.current)
   if (!response.ok) {
     throw new ApiError(
-      response.status === 413 ? '同步資料超過大小限制' : '操作失敗，請重試',
+      failureMessage(response.status, data as SyncFailure),
       response.status,
     )
   }
   return data as T
+}
+
+type SyncFailure = {
+  code?: string
+  field?: string
+  quota?: string
+  limit?: number
+}
+
+const limitedFields: Record<string, string> = {
+  title: '任務名稱',
+  description: '任務說明',
+  links: '連結數量',
+  link_url: '連結網址',
+  project_name: 'Project 名稱',
+  board_name: 'Board 名稱',
+}
+
+const quotaNames: Record<string, string> = {
+  tasks: '任務數量',
+  projects: 'Project 數量',
+  boards: 'Board 數量',
+  stored_bytes: '同步儲存空間',
+}
+
+function failureMessage(status: number, data: SyncFailure) {
+  if (status === 429) return '同步請求過於頻繁，請稍後再試。'
+  if (data?.code === 'limit_exceeded' && data.field)
+    return `${limitedFields[data.field] ?? data.field}超過同步上限（${data.limit}）`
+  if (data?.code === 'quota_exceeded' && data.quota)
+    return `${quotaNames[data.quota] ?? data.quota}已達同步上限（${data.limit}）`
+  if (status === 413) return '同步資料超過大小限制'
+  return '操作失敗，請重試'
 }
 
 export async function pull(after: number, limit?: number): Promise<Page> {

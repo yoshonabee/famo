@@ -33,9 +33,41 @@ if (
   process.exit(1)
 }
 
+// The template carries comments; strip whole-line comments before parsing.
 const config = JSON.parse(
-  readFileSync(new URL('wrangler.example.jsonc', import.meta.url), 'utf8'),
+  readFileSync(new URL('wrangler.example.jsonc', import.meta.url), 'utf8')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n'),
 )
+const settings = Object.fromEntries(
+  Object.entries(config.vars).filter(([name]) => name.startsWith('SYNC_')),
+)
+for (const name of Object.keys(settings)) {
+  const value = process.env[`FAMO_${name}`]
+  if (value === undefined) continue
+  if (!/^\d+(?:\.\d+)?$/.test(value)) {
+    console.error(`FAMO_${name} must be a nonnegative number`)
+    process.exit(1)
+  }
+  settings[name] = value
+}
+for (const [binding, variable] of [
+  ['SYNC_ACCOUNT_RATE_LIMITER', 'FAMO_SYNC_ACCOUNT_RATE_LIMIT'],
+  ['SYNC_IP_RATE_LIMITER', 'FAMO_SYNC_IP_RATE_LIMIT'],
+]) {
+  const value = process.env[variable]
+  if (value === undefined) continue
+  if (value === '0') {
+    config.ratelimits = config.ratelimits.filter(({ name }) => name !== binding)
+  } else if (/^[1-9]\d*$/.test(value)) {
+    config.ratelimits.find(({ name }) => name === binding).simple.limit =
+      Number(value)
+  } else {
+    console.error(`${variable} must be a nonnegative integer`)
+    process.exit(1)
+  }
+}
 const host = process.env.FAMO_SYNC_HOST.toLowerCase()
 config.routes[0].pattern = host
 config.d1_databases[0].database_id = process.env.FAMO_D1_DATABASE_ID
@@ -50,6 +82,7 @@ config.vars = {
   ACCESS_EMAIL: process.env.FAMO_ACCESS_EMAIL,
   ACCESS_SERVICE_CLIENT_ID: process.env.FAMO_ACCESS_SERVICE_CLIENT_ID,
   ACCESS_ACCOUNT_ID: process.env.FAMO_ACCESS_ACCOUNT_ID,
+  ...settings,
 }
 try {
   writeFileSync(

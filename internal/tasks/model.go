@@ -85,7 +85,10 @@ func newTask(in CreateInput, now time.Time) (Task, error) {
 		Links: make([]Link, 0, len(in.Links)),
 	}
 	t.appendLinks(in.Links)
-	return t, validate(t)
+	if err := validate(t); err != nil {
+		return t, err
+	}
+	return t, checkTaskLimits(t, nil)
 }
 
 func (t *Task) appendLinks(links []Link) {
@@ -95,6 +98,8 @@ func (t *Task) appendLinks(links []Link) {
 }
 
 func apply(t *Task, a Action, now time.Time) error {
+	before := *t
+	before.Links = slices.Clone(t.Links)
 	switch a.Op {
 	case "rename":
 		if a.Title == nil || strings.TrimSpace(*a.Title) == "" {
@@ -143,6 +148,9 @@ func apply(t *Task, a Action, now time.Time) error {
 	}
 	t.appendLinks(a.Links)
 	if err := validate(*t); err != nil {
+		return err
+	}
+	if err := checkTaskLimits(*t, &before); err != nil {
 		return err
 	}
 	t.Version++

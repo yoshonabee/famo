@@ -36,6 +36,10 @@ type SyncRuntimeDetails struct {
 	LastSuccessfulAt *time.Time        `json:"last_successful_at"`
 	UnsyncedCount    int               `json:"unsynced_count"`
 	ConflictCount    int               `json:"conflict_count"`
+	// RejectionCodes lists the distinct protocol error codes of rejected
+	// task, Project, and Board changes. An empty code means a plain HTTP error.
+	RejectionCodes []string                `json:"rejection_codes"`
+	LastResync     *tasks.SyncResyncReport `json:"last_resync"`
 }
 
 func (s *SyncSettings) RuntimeDetails(ctx context.Context) (SyncRuntimeDetails, error) {

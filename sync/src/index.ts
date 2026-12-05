@@ -9,6 +9,17 @@ import {
   pushCollections,
 } from './collections'
 import type { AccessBindings } from './access'
+import { compact } from './compaction'
+import {
+  collectionsLimitViolation,
+  limitExceeded,
+  quotaExceeded,
+  taskLimitViolation,
+} from './limits'
+import { allowed, rateLimited } from './ratelimit'
+import type { RateLimitBindings } from './ratelimit'
+import { quotas, retention, retryAfterSeconds } from './settings'
+import type { SettingsBindings } from './settings'
 import {
   MAX_BATCH_BYTES,
   parseCursor,
@@ -27,12 +38,14 @@ import {
 export { SyncEvents }
 
 type Env = {
-  Bindings: AccessBindings & {
-    DB: D1Database
-    ASSETS?: Fetcher
-    SYNC_EVENTS?: DurableObjectNamespace
-    MIN_WEB_PROTOCOL?: string
-  }
+  Bindings: AccessBindings &
+    RateLimitBindings &
+    SettingsBindings & {
+      DB: D1Database
+      ASSETS?: Fetcher
+      SYNC_EVENTS?: DurableObjectNamespace
+      MIN_WEB_PROTOCOL?: string
+    }
   Variables: { accountID: string }
 }
 
@@ -65,6 +78,32 @@ const requireAccess =
     c.set('accountID', identity.accountID)
     await next()
   }
+
+// The address limit runs before authentication so it also bounds rejected
+// requests. The account limit applies to every client of the same account.
+const limitByAddress: MiddlewareHandler<Env> = async (c, next) => {
+  const address = c.req.header('CF-Connecting-IP') ?? 'unknown'
+  if (!(await allowed(c.env.SYNC_IP_RATE_LIMITER, `ip:${address}`)))
+    return rateLimited(retryAfterSeconds(c.env))
+  await next()
+}
+
+const limitByAccount: MiddlewareHandler<Env> = async (c, next) => {
+  const key = `account:${c.get('accountID')}`
+  if (!(await allowed(c.env.SYNC_ACCOUNT_RATE_LIMITER, key)))
+    return rateLimited(retryAfterSeconds(c.env))
+  await next()
+}
+
+const syncAPI = [limitByAddress, requireAccess(true), limitByAccount] as const
+
+function compactLater(c: Context<Env>) {
+  c.executionCtx.waitUntil(
+    compact(c.env.DB, c.get('accountID'), retention(c.env)).catch(() => {
+      console.error('Famo sync compaction failed')
+    }),
+  )
+}
 
 function checkWebProtocol(
   c: Context<Env>,
@@ -134,7 +173,7 @@ sync.get('/events', async (c) => {
     })
 })
 
-sync.get('/pull', requireAccess(true), async (c) => {
+sync.get('/pull', ...syncAPI, async (c) => {
   const after = parseCursor(c.req.query('after') ?? '0')
   if (after === null) return c.json({ error: 'Invalid cursor' }, 400)
   const limit = parseCursor(c.req.query('limit') ?? String(DEFAULT_PULL_LIMIT))
@@ -151,12 +190,13 @@ sync.get('/pull', requireAccess(true), async (c) => {
       // A missing build ID should not interrupt sync.
     }
   }
-  return c.json(await pull(c.env.DB, c.get('accountID'), after, limit))
+  const result = await pull(c.env.DB, c.get('accountID'), after, limit)
+  return c.json(result.body, result.status)
 })
 
 sync.post(
   '/push',
-  requireAccess(true),
+  ...syncAPI,
   bodyLimit({
     maxSize: 2 * 1024 * 1024,
     onError: (c) => c.json({ error: 'Task is too large to sync' }, 413),
@@ -169,19 +209,28 @@ sync.post(
       await c.req.json<unknown>().catch(() => null),
     )
     if (!operation) return c.json({ error: 'Invalid operation' }, 400)
+    const violation = taskLimitViolation(operation)
+    if (violation) return c.json(limitExceeded(violation), 422)
     if (taskTooLarge(operation)) {
       return c.json({ error: 'Task is too large to sync' }, 413)
     }
-    const result = await push(c.env.DB, c.get('accountID'), operation)
-    if (result.status === 200)
+    const result = await push(
+      c.env.DB,
+      c.get('accountID'),
+      operation,
+      quotas(c.env),
+    )
+    if (result.status === 200) {
       publish(c, { type: 'tasks', sequence: result.body.change.sequence })
+      compactLater(c)
+    }
     return c.json(result.body, result.status)
   },
 )
 
 sync.post(
   '/push-batch',
-  requireAccess(true),
+  ...syncAPI,
   bodyLimit({
     maxSize: MAX_BATCH_BYTES,
     onError: (c) => c.json({ error: 'Batch is too large to sync' }, 413),
@@ -194,27 +243,37 @@ sync.post(
       await c.req.json<unknown>().catch(() => null),
     )
     if (!operations) return c.json({ error: 'Invalid operations' }, 400)
+    for (const operation of operations) {
+      const violation = taskLimitViolation(operation)
+      if (violation) return c.json(limitExceeded(violation), 422)
+    }
     if (operations.some(taskTooLarge)) {
       return c.json({ error: 'Task is too large to sync' }, 413)
     }
-    const result = await pushBatch(c.env.DB, c.get('accountID'), operations)
+    const result = await pushBatch(
+      c.env.DB,
+      c.get('accountID'),
+      operations,
+      quotas(c.env),
+    )
     if (result.status === 200) {
       const sequence = Math.max(
         ...result.body.changes.map((change) => change.sequence),
       )
       publish(c, { type: 'tasks', sequence })
+      compactLater(c)
     }
     return c.json(result.body, result.status)
   },
 )
 
-sync.get('/collections', requireAccess(true), async (c) => {
+sync.get('/collections', ...syncAPI, async (c) => {
   return c.json(await getCollections(c.env.DB, c.get('accountID')))
 })
 
 sync.post(
   '/collections',
-  requireAccess(true),
+  ...syncAPI,
   bodyLimit({
     maxSize: 1024 * 1024,
     onError: (c) => c.json({ error: 'Collections are too large to sync' }, 413),
@@ -223,17 +282,25 @@ sync.post(
     if (!isJSONContentType(c.req.header('Content-Type'))) {
       return c.json({ error: 'Expected application/json' }, 415)
     }
-    const operation = parseCollectionsOperation(
-      await c.req.json<unknown>().catch(() => null),
-    )
+    const input = await c.req.json<unknown>().catch(() => null)
+    const violation = collectionsLimitViolation(input)
+    if (violation) return c.json(limitExceeded(violation), 422)
+    const operation = parseCollectionsOperation(input)
     if (!operation) return c.json({ error: 'Invalid collections' }, 400)
+    const limits = quotas(c.env)
+    if (limits.projects > 0 && operation.projects.length > limits.projects)
+      return c.json(quotaExceeded('projects', limits.projects), 422)
+    if (limits.boards > 0 && operation.boards.length > limits.boards)
+      return c.json(quotaExceeded('boards', limits.boards), 422)
     const result = await pushCollections(
       c.env.DB,
       c.get('accountID'),
       operation,
     )
-    if (result.status === 200)
+    if (result.status === 200) {
       publish(c, { type: 'collections', version: result.body.version })
+      compactLater(c)
+    }
     return c.json(result.body, result.status)
   },
 )

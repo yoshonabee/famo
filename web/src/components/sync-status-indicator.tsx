@@ -55,6 +55,17 @@ function LastSynced({
   return <time dateTime={timestamp}>{t('syncLastSuccessfulAt', ago)}</time>
 }
 
+const rejectionMessages = {
+  limit_exceeded: 'syncRejectedLimit',
+  quota_exceeded: 'syncRejectedQuota',
+} as const
+
+function rejectionMessage(code: string) {
+  return code in rejectionMessages
+    ? rejectionMessages[code as keyof typeof rejectionMessages]
+    : 'syncRejectedOther'
+}
+
 // Opening the review from the address works in the browser preview of the
 // menu bar panel. Read it once so a reload does not reopen the dialog.
 const openConflictsAtStart = new URLSearchParams(window.location.search).has(
@@ -68,7 +79,7 @@ export function SyncStatusIndicator({
   /** The panel hands conflict review to the main window. */
   menuBar?: boolean
 }) {
-  const { t } = useLanguage()
+  const { locale, t } = useLanguage()
   const client = useQueryClient()
   const descriptionId = useId()
   const detailsId = useId()
@@ -91,7 +102,13 @@ export function SyncStatusIndicator({
     return () => window.removeEventListener(openSyncConflictsEvent, open)
   }, [menuBar])
   const details = useSyncStatus()
-  const { last_successful_at, unsynced_count } = details
+  const {
+    last_successful_at,
+    unsynced_count,
+    rejection_codes = [],
+    last_resync,
+  } = details
+  const rejections = [...new Set(rejection_codes.map(rejectionMessage))]
   // The desktop pushes status events; the local web polls for conflicts.
   const conflicts = useSyncConflicts(!isDesktop())
   const desktopConflicts = details.conflict_count ?? 0
@@ -214,6 +231,18 @@ export function SyncStatusIndicator({
             <div>{t('syncUnsyncedCount', unsynced_count)}</div>
             {hasConflicts && (
               <div>{t('syncConflictsCount', conflictCount)}</div>
+            )}
+            {rejections.map((key) => (
+              <div key={key}>{t(key)}</div>
+            ))}
+            {last_resync && last_resync.moved_to_recently_deleted > 0 && (
+              <div>
+                {t(
+                  'syncResyncMoved',
+                  last_resync.moved_to_recently_deleted,
+                  new Date(last_resync.finished_at).toLocaleString(locale),
+                )}
+              </div>
             )}
           </div>
         )}

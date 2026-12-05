@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -29,6 +30,9 @@ type Runner struct {
 	onTasksChanged func()
 	access         credentials
 	accessMu       sync.Mutex
+	backoffMu      sync.Mutex
+	blockedUntil   time.Time
+	backoffStep    int
 }
 
 type credentials struct {
@@ -84,6 +88,12 @@ func (r *Runner) RunWhileActive(ctx context.Context, activity *Activity, report 
 		} else if err == nil {
 			previous = ""
 		}
+		var limited *RateLimitError
+		if errors.As(err, &limited) {
+			// Local writes and notifications can wake the loop earlier;
+			// those cycles return without contacting the server.
+			return max(limited.RetryAfter, syncSoon)
+		}
 		if err != nil {
 			return r.interval
 		}
@@ -132,14 +142,36 @@ func (r *Runner) sync(ctx context.Context, activity *Activity, pushReady bool) (
 	if err != nil {
 		return false, err
 	}
+	if wait := r.rateLimitWait(); wait > 0 {
+		return false, &RateLimitError{RetryAfter: wait}
+	}
 	collectionsErr := r.syncCollections(ctx, auth)
+	if limited := asRateLimit(collectionsErr); limited != nil {
+		return false, limited
+	}
 	var pushErr error
 	var moreWrites bool
 	if pushReady {
 		moreWrites, pushErr = r.push(ctx, auth, activity)
+		if limited := asRateLimit(pushErr); limited != nil {
+			return false, limited
+		}
 	}
 	more, pullErr := r.pull(ctx, auth)
+	if limited := asRateLimit(pullErr); limited != nil {
+		return false, limited
+	}
 	return more || moreWrites, errors.Join(collectionsErr, pushErr, pullErr)
+}
+
+// asRateLimit stops a cycle at the first 429 so later phases do not send
+// requests the server asked to delay.
+func asRateLimit(err error) *RateLimitError {
+	var limited *RateLimitError
+	if errors.As(err, &limited) {
+		return limited
+	}
+	return nil
 }
 
 // Limit work per poll so a large outbox does not starve remote changes.
@@ -165,6 +197,11 @@ func (r *Runner) push(ctx context.Context, auth credentials, activity *Activity)
 }
 
 func (r *Runner) pushGroup(ctx context.Context, auth credentials, ops []tasks.SyncOperation) (int, error) {
+	// The Worker enforces the same field limits. Pausing the task locally
+	// avoids a request that is certain to fail.
+	if err := tasks.CheckTaskLimits(ops[0].Task); err != nil {
+		return 1, r.store.RecordSyncRejectionCode(ctx, ops[0], http.StatusUnprocessableEntity, "limit_exceeded")
+	}
 	// Match the Worker's byte limit, including the JSON request envelope.
 	const maxBatchBytes = 2_000_000
 	size := len(`{"operations":[]}`)
@@ -172,7 +209,7 @@ func (r *Runner) pushGroup(ctx context.Context, auth credentials, ops []tasks.Sy
 	for _, op := range ops {
 		// A lost batch response may have committed. Recover its operations
 		// individually so replayed IDs are never mixed with fresh batch IDs.
-		if op.PreviouslyAttempted {
+		if op.PreviouslyAttempted || tasks.CheckTaskLimits(op.Task) != nil {
 			break
 		}
 		raw, err := json.Marshal(op)
@@ -295,7 +332,11 @@ func (r *Runner) pushOperation(ctx context.Context, auth credentials, op tasks.S
 		return r.store.RecordSyncConflict(ctx, op, current)
 	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
 		if resp.Header.Get(accountHeader) == r.account {
-			return r.store.RecordSyncRejection(ctx, op, resp.StatusCode)
+			var body struct {
+				Code string `json:"code"`
+			}
+			_ = readResponse(resp.Body, &body)
+			return r.store.RecordSyncRejectionCode(ctx, op, resp.StatusCode, body.Code)
 		}
 	}
 	return fmt.Errorf("sync push for task %s returned HTTP %d", op.TaskID, resp.StatusCode)
@@ -308,7 +349,26 @@ func (r *Runner) pull(ctx context.Context, auth credentials) (bool, error) {
 	}
 	for range 10 {
 		next, more, err := r.pullPage(ctx, auth, cursor)
-		if err != nil || !more {
+		if errors.Is(err, errResyncRequired) && cursor > 0 {
+			// Changes this device never saw were compacted. Download the
+			// whole history again; FinishSyncResync reconciles at the end.
+			if err := r.store.BeginSyncResync(ctx); err != nil {
+				return false, err
+			}
+			cursor = 0
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if !more {
+			moved, err := r.store.FinishSyncResync(ctx)
+			if moved > 0 {
+				log.Printf("sync resync moved %d tasks that the server no longer has to Recently Deleted", moved)
+				if r.onTasksChanged != nil {
+					r.onTasksChanged()
+				}
+			}
 			return false, err
 		}
 		cursor = next
@@ -322,6 +382,14 @@ func (r *Runner) pullPage(ctx context.Context, auth credentials, cursor int64) (
 		return 0, false, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusGone && resp.Header.Get(accountHeader) == r.account {
+		var body struct {
+			Code string `json:"code"`
+		}
+		if err := readResponse(resp.Body, &body); err == nil && body.Code == "resync_required" {
+			return 0, false, errResyncRequired
+		}
+	}
 	if resp.StatusCode != http.StatusOK {
 		return 0, false, fmt.Errorf("sync pull returned HTTP %d", resp.StatusCode)
 	}
@@ -354,6 +422,9 @@ func (r *Runner) pullPage(ctx context.Context, auth credentials, cursor int64) (
 }
 
 func (r *Runner) request(ctx context.Context, auth credentials, method, path string, raw []byte) (*http.Response, error) {
+	if wait := r.rateLimitWait(); wait > 0 {
+		return nil, &RateLimitError{RetryAfter: wait}
+	}
 	req, err := http.NewRequestWithContext(ctx, method, r.endpoint.String()+path, bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
@@ -367,6 +438,12 @@ func (r *Runner) request(ctx context.Context, auth credentials, method, path str
 	if err != nil {
 		return nil, err
 	}
+	if resp.StatusCode == http.StatusTooManyRequests {
+		wait := r.rateLimited(resp.Header.Get("Retry-After"))
+		resp.Body.Close()
+		return nil, &RateLimitError{RetryAfter: wait}
+	}
+	r.clearRateLimit()
 	if (resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusConflict) &&
 		resp.Header.Get(accountHeader) != r.account {
 		resp.Body.Close()

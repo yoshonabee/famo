@@ -63,7 +63,7 @@ func (s *Store) ListBoards(ctx context.Context) ([]Board, error) {
 
 func validateBoardInput(in BoardInput) (BoardInput, error) {
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 || strings.ContainsAny(in.Name, "\x00\r\n") {
+	if in.Name == "" || utf8.RuneCountInString(in.Name) > MaxBoardNameLength || strings.ContainsAny(in.Name, "\x00\r\n") {
 		return BoardInput{}, fmt.Errorf("%w：Board 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
 	}
 	if in.Icon != nil && !slices.Contains(boardIcons, *in.Icon) {

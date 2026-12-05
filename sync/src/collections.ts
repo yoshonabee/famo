@@ -1,3 +1,4 @@
+import { length, limits } from './limits'
 import { isID, isRecord, isVersion } from './protocol'
 
 interface Project {
@@ -44,7 +45,7 @@ const boardIcons = new Set([
   'star',
 ])
 
-function parseName(value: unknown): string | null {
+function parseName(value: unknown, limit: number): string | null {
   if (typeof value !== 'string') return null
   const start = value.search(/\P{White_Space}/u)
   if (start === -1) return null
@@ -52,14 +53,18 @@ function parseName(value: unknown): string | null {
   while (/\p{White_Space}/u.test(value[end - 1])) end--
   const name = value.slice(start, end)
   // A Unicode scalar takes at most two UTF-16 code units.
-  if (name.length > 160 || [...name].length > 80 || /[\u0000\r\n]/u.test(name))
+  if (
+    name.length > 2 * limit ||
+    length(name) > limit ||
+    /[\u0000\r\n]/u.test(name)
+  )
     return null
   return name
 }
 
 function parseProject(value: unknown): Project | null {
   if (!isRecord(value) || !isID(value.id)) return null
-  const name = parseName(value.name)
+  const name = parseName(value.name, limits.project_name_max_length)
   if (
     !name ||
     typeof value.color !== 'string' ||
@@ -77,7 +82,7 @@ function parseProject(value: unknown): Project | null {
 
 function parseBoard(value: unknown, projectIDs: Set<string>): Board | null {
   if (!isRecord(value) || !isID(value.id)) return null
-  const name = parseName(value.name)
+  const name = parseName(value.name, limits.board_name_max_length)
   if (
     !name ||
     typeof value.icon !== 'string' ||

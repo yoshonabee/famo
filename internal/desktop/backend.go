@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -250,6 +251,8 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 
 	collections := status.Collections
 	details.UnsyncedCount = status.Pending
+	details.LastResync = status.LastResync
+	details.RejectionCodes = rejectionCodes(status)
 	details.ConflictCount = len(status.Conflicts)
 	if collections != nil && collections.Conflict != nil {
 		details.ConflictCount++
@@ -266,6 +269,23 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 		details.Status = syncclient.StatusPending
 	}
 	return details, nil
+}
+
+func rejectionCodes(status tasks.SyncStatus) []string {
+	codes := []string{}
+	add := func(code string) {
+		if !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	for _, rejection := range status.Rejections {
+		add(rejection.Code)
+	}
+	if status.Collections != nil && status.Collections.Rejection != 0 {
+		add(status.Collections.RejectionCode)
+	}
+	slices.Sort(codes)
+	return codes
 }
 
 // useStore builds the HTTP handlers served from store.

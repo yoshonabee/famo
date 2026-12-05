@@ -555,6 +555,22 @@ export const messages = {
     "Keep the other device's version for all {1} conflicts?",
   ],
   syncConflictsConfirm: ['確認', 'Confirm'],
+  syncRejectedLimit: [
+    '部分異動超過同步欄位上限，請縮短後再儲存。',
+    'Some changes exceed sync field limits. Shorten them and save again.',
+  ],
+  syncRejectedQuota: [
+    '已達同步配額，請刪除不需要的資料後再儲存。',
+    'The sync quota is full. Delete data you no longer need, then save again.',
+  ],
+  syncRejectedOther: [
+    '部分異動遭同步伺服器拒絕。',
+    'The sync server rejected some changes.',
+  ],
+  syncResyncMoved: [
+    '{2} 重新同步時，已將 {1} 個伺服器上已不存在的任務移到「最近刪除」。',
+    'Resync on {2} moved {1} tasks the server no longer has to Recently Deleted.',
+  ],
   syncURL: ['同步網址', 'Sync URL'],
   syncAccount: ['同步帳號', 'Sync account'],
   syncInterval: ['輪詢間隔（秒）', 'Polling interval (seconds)'],

@@ -127,7 +127,7 @@ db="$HOME/Library/Application Support/Famo/famo.db"
 ./bin/famo sync resolve -db "$db" -choice remote -local-version 3 -remote-version 3 <task-id>
 ```
 
-`status` 的 `rejections` 列出被 Worker 拒絕的任務及 HTTP 狀態碼。例如 HTTP 413 表示任務過大。在 Mac 編輯該任務並儲存即可送出新版本，其他任務會繼續同步。
+`status` 的 `rejections` 列出被 Worker 拒絕的任務、HTTP 狀態碼和協定錯誤代碼 `code`。例如 HTTP 413 表示任務過大，HTTP 422 搭配 `limit_exceeded` 表示欄位超過長度上限，搭配 `quota_exceeded` 表示帳號已達配額。在 Mac 編輯該任務並儲存即可送出新版本，其他任務會繼續同步。達到配額時，先刪除不需要的任務，再編輯被拒絕的任務重送。Project 和 Board 被拒絕時，`collections.rejection` 和 `collections.rejection_code` 記錄同樣的資訊。Mac 同步燈號的提示會依代碼說明欄位超過上限、已達配額或其他拒絕原因。
 
 Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Project 一起更新。即使是修改不同的 Project 或 Board，兩台裝置從同一集合版本送出異動時，仍可能出現衝突。手機會載入最新集合並保留編輯中的表單，確認內容後可重送。Mac 會保留本機和遠端集合，任務仍繼續同步。
 
@@ -140,10 +140,38 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 
 升級時先套用 D1 migration `0002_collections.sql` 並部署更新後的 Worker，再更新 Mac。若遠端集合尚未建立，現有 Mac 的 Project 與 Board 會在第一次同步時上傳。若 Mac 和遠端各有不同資料，Mac 會保留兩份集合供選擇。
 
+## 限制、配額與壓縮
+
+欄位上限定義在 [protocol-v1.json](../sync/protocol-v1.json) 的 `limits`，Worker、Mac 同步程序、本機任務 API 和 iOS 用戶端使用同一組數值。長度以 Unicode code point 計算：任務名稱 500、說明 50,000、每個任務最多 100 個連結、每個連結網址 4,096、Project 與 Board 名稱各 80。本機建立或修改任務時就會檢查，因此 Mac 不會產生同步端拒絕的資料。早期版本留下的超長欄位在未變更時仍可編輯其他欄位；同步程序遇到這類任務會在本機標為 HTTP 422 `limit_exceeded`，不會送出。
+
+每個帳號有以下配額，可在 `wrangler.local.jsonc` 的 `vars` 調整，填 `"0"` 表示不限制：
+
+| 變數 | 預設 | 說明 |
+| --- | --- | --- |
+| `SYNC_MAX_TASKS` | `50000` | 未刪除的任務數 |
+| `SYNC_MAX_PROJECTS` | `500` | Project 數 |
+| `SYNC_MAX_BOARDS` | `200` | Board 數 |
+| `SYNC_MAX_STORED_BYTES` | `268435456` | D1 保存的任務變更總位元組數（256 MiB） |
+
+刪除任務一律接受，讓帳號超過配額時仍能釋放空間。批次寫入以整批計算淨增加的任務數。
+
+同步 API（`push`、`push-batch`、`pull`、`collections`）使用 [Workers Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) binding 限速：`SYNC_ACCOUNT_RATE_LIMITER` 依帳號計數，預設每 60 秒 600 次；`SYNC_IP_RATE_LIMITER` 依用戶端 IP 計數，預設每 60 秒 1,200 次，並在驗證身分前檢查。這個 binding 在各 Cloudflare 據點分別計數，屬於近似限制，不必為每個請求多呼叫一次 Durable Object。超過時回傳 HTTP 429、`Retry-After`（`SYNC_RATE_LIMIT_RETRY_AFTER`，預設 60 秒）和 `{code:"rate_limited"}`。Mac 會在等待期間停止所有同步請求，包括本機寫入和 WebSocket 通知觸發的同步；回應沒有 `Retry-After` 時，從 5 秒起倍增，最多 5 分鐘。iOS 用戶端同樣在 `Retry-After` 期間不送出請求，手動同步也一樣。範本中的 `namespace_id` 在同一個 Cloudflare 帳號內需唯一。移除 binding 即停用該項限制。CI 可用 `FAMO_SYNC_ACCOUNT_RATE_LIMIT`、`FAMO_SYNC_IP_RATE_LIMIT` 調整次數（`0` 表示移除），並用 `FAMO_SYNC_MAX_TASKS` 等 `FAMO_` 前綴變數覆寫上表設定。
+
+`sync_changes` 會定期壓縮。帳號每次寫入成功後，Worker 在背景檢查距上次壓縮是否已超過 `SYNC_COMPACTION_INTERVAL_SECONDS`（預設一天）：
+
+- 已被同一任務較新版本取代的變更，在 `SYNC_CHANGE_RETENTION_DAYS`（預設 30 天）後刪除。之後才拉取的裝置仍會收到任務目前版本，結果一致，只是略過中間版本。
+- 已刪除任務的最新版本（tombstone）保留 `SYNC_TOMBSTONE_RETENTION_DAYS`（預設 180 天，且不短於前一項），讓離線裝置仍能收到刪除結果。到期後連同任務紀錄一起清除，帳號的壓縮水位 `compacted_through` 記錄被清除的最高序號。
+- Projects 和 Boards 只保留最近 50 個集合版本。
+
+游標低於壓縮水位的裝置可能錯過了已清除的刪除紀錄。`pull` 會回傳 HTTP 410 `{code:"resync_required",horizon}`，裝置需從游標 0 完整重新下載。Mac 會保留待送異動，重設游標後逐頁拉取全部任務，到達最後一頁時，把先前從伺服器收過、但伺服器已不再有的任務移到「最近刪除」。這些任務若仍有待送異動或未解決的衝突，則照常走推送和衝突流程。每次完成重新下載，Mac 會記錄移到「最近刪除」的任務數和完成時間，`famo sync status` 的 `last_resync` 會列出 `moved_to_recently_deleted` 和 `finished_at`，同步紀錄也會寫入一行訊息。數量大於 0 時，Mac 同步燈號的提示會顯示「重新同步時，已將 N 個伺服器上已不存在的任務移到『最近刪除』」，可在 7 天內從「最近刪除」還原。手機網頁收到 410 時同樣從頭下載並替換任務清單。iOS 用戶端的處理與 Mac 相同，數量大於 0 時會在同步設定中顯示同樣的訊息。超過壓縮保留期才重送的舊操作 ID 不再能比對原始回應，會依版本檢查回傳 409。
+
+升級到含這些功能的版本時，先套用 D1 migration `0003_limits.sql`，它會為既有資料建立時間戳和帳號計數，再部署 Worker。手動維護 `wrangler.local.jsonc` 的部署，請從範本合併 `ratelimits` 和新的 `SYNC_*` 變數；未設定的變數使用上表預設值，沒有 `ratelimits` 時不限速。
+
 ## 協定 v1
 
 - `POST /api/sync/push` 接收 `operation_id`、`task_id`、`base_version` 和完整 `task`。新任務的 base version 為 0，其餘操作以最後讀到的版本為 base，提交版本為 base + 1。請求上限為 2 MiB，單筆任務文件上限為 1.5 MiB。重送同一個操作 ID 及內容會得到原本的 `{change:{sequence,task}}`。版本衝突回傳 HTTP 409 與 `{current}`，不新增變更或確認紀錄。
 - `POST /api/sync/push-batch` 接收 `{operations:[...]}`，一次提交多筆上述操作。批次內的任務 ID 和操作 ID 各自必須唯一。整批成功時，按原請求順序回傳 `{changes:[...]}`，完整重送會取得原本的結果。版本衝突或只有部分操作已有紀錄時，整批回傳 HTTP 409。請求上限為 2,000,000 位元組，單筆任務仍適用 1.5 MiB 上限。 [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)
 - `GET /api/sync/pull?after=0` 依序回傳 `{changes,cursor,has_more}`，下一頁從回傳的 cursor 繼續。通常單頁最多 20 筆。網頁首次載入或重整時用 `limit=1000` 批次拉取任務異動，後續的增量同步沿用預設值。API 接受 1 到 1,000 的整數 `limit`，每頁仍最多回傳 4 MiB 的任務內容。Projects 和 Boards 另走 `/collections`。刪除以包含 `deleted_at` 的任務快照傳送，清空欄位代表還原。
 - `GET /api/sync/collections` 讀取 `{version,projects,boards}`。用 `POST` 送出 `{operation_id,base_version,projects,boards}` 原子更新集合，衝突回傳 `409 {current}`，重送同一操作會得到原始回應。
-- `X-Famo-Sync-Account` 可用來核對伺服器解析的內部帳號。Go、TypeScript 與 Swift（`apple/FamoKit`）的共用案例見 [protocol-v1.json](../sync/protocol-v1.json)。
+- 錯誤回應包含 `error` 說明，協定錯誤另有 `code`：HTTP 422 `limit_exceeded` 附 `field` 與 `limit`；HTTP 422 `quota_exceeded` 附 `quota`（`tasks`、`projects`、`boards`、`stored_bytes`）與 `limit`；HTTP 429 `rate_limited` 附 `Retry-After` 標頭；`pull` 的 HTTP 410 `resync_required` 附 `horizon`。欄位檢查在大小檢查之前，請求本體超過上限時仍回傳 413。
+- `X-Famo-Sync-Account` 可用來核對伺服器解析的內部帳號。Go、TypeScript 與 Swift（`apple/FamoKit`）的共用案例見 [protocol-v1.json](../sync/protocol-v1.json)，其中 `limits` 是欄位上限，`limit_cases` 是所有用戶端都必須通過的邊界案例，`errors` 列出各錯誤的範例回應。

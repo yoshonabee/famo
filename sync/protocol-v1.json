@@ -148,5 +148,125 @@
         ]
       }
     }
-  ]
+  ],
+  "limits": {
+    "title_max_length": 500,
+    "description_max_length": 50000,
+    "links_max_count": 100,
+    "link_url_max_length": 4096,
+    "project_name_max_length": 80,
+    "board_name_max_length": 80
+  },
+  "limit_cases": [
+    {
+      "field": "title",
+      "target": "task",
+      "length": 500,
+      "accepted": true
+    },
+    {
+      "field": "title",
+      "target": "task",
+      "length": 501,
+      "accepted": false
+    },
+    {
+      "field": "description",
+      "target": "task",
+      "length": 50000,
+      "accepted": true
+    },
+    {
+      "field": "description",
+      "target": "task",
+      "length": 50001,
+      "accepted": false
+    },
+    {
+      "field": "links",
+      "target": "task",
+      "length": 100,
+      "accepted": true
+    },
+    {
+      "field": "links",
+      "target": "task",
+      "length": 101,
+      "accepted": false
+    },
+    {
+      "field": "link_url",
+      "target": "task",
+      "length": 4096,
+      "accepted": true
+    },
+    {
+      "field": "link_url",
+      "target": "task",
+      "length": 4097,
+      "accepted": false
+    },
+    {
+      "field": "project_name",
+      "target": "collections",
+      "length": 80,
+      "accepted": true
+    },
+    {
+      "field": "project_name",
+      "target": "collections",
+      "length": 81,
+      "accepted": false
+    },
+    {
+      "field": "board_name",
+      "target": "collections",
+      "length": 80,
+      "accepted": true
+    },
+    {
+      "field": "board_name",
+      "target": "collections",
+      "length": 81,
+      "accepted": false
+    }
+  ],
+  "errors": {
+    "limit_exceeded": {
+      "status": 422,
+      "body": {
+        "error": "Field exceeds sync limit",
+        "code": "limit_exceeded",
+        "field": "title",
+        "limit": 500
+      }
+    },
+    "quota_exceeded": {
+      "status": 422,
+      "body": {
+        "error": "Sync quota exceeded",
+        "code": "quota_exceeded",
+        "quota": "tasks",
+        "limit": 50000
+      }
+    },
+    "rate_limited": {
+      "status": 429,
+      "headers": {
+        "Retry-After": "60"
+      },
+      "body": {
+        "error": "Too many sync requests",
+        "code": "rate_limited"
+      }
+    },
+    "resync_required": {
+      "status": 410,
+      "body": {
+        "error": "Cursor is older than the compaction horizon",
+        "code": "resync_required",
+        "horizon": 3
+      }
+    }
+  }
 }

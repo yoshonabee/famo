@@ -459,6 +459,10 @@ public enum L10n {
   public static func `syncLastSuccessfulAt`(_ p1: Any) -> String { tr("syncLastSuccessfulAt", "Last synced: %1$@", p1) }
   public static var `syncNotYetSuccessful`: String { tr("syncNotYetSuccessful", "No successful sync yet") }
   public static var `syncNow`: String { tr("syncNow", "Sync now") }
+  public static var `syncRejectedLimit`: String { tr("syncRejectedLimit", "Some changes exceed sync field limits. Shorten them and save again.") }
+  public static var `syncRejectedOther`: String { tr("syncRejectedOther", "The sync server rejected some changes.") }
+  public static var `syncRejectedQuota`: String { tr("syncRejectedQuota", "The sync quota is full. Delete data you no longer need, then save again.") }
+  public static func `syncResyncMoved`(_ p1: Any, _ p2: Any) -> String { tr("syncResyncMoved", "Resync on %2$@ moved %1$@ tasks the server no longer has to Recently Deleted.", p1, p2) }
   public static var `syncSettings`: String { tr("syncSettings", "Cross-device sync") }
   public static var `syncSettingsDescription`: String { tr("syncSettingsDescription", "Famo saves these settings to famo-sync.json and applies them after you quit and reopen the app.") }
   public static var `syncSettingsLoadFailed`: String { tr("syncSettingsLoadFailed", "Could not read sync settings.") }

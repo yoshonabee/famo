@@ -61,6 +61,12 @@ public struct SyncSettingsView: View {
                     if !model.syncStatus.conflicts.isEmpty || model.syncStatus.collections?.conflict != nil {
                         Text(L10n.syncStatusConflict).foregroundStyle(.red)
                     }
+                    ForEach(model.syncRejectionMessages, id: \.self) { message in
+                        Text(message).foregroundStyle(.red).font(.footnote)
+                    }
+                    if let resync = model.syncResyncMessage {
+                        Text(resync).foregroundStyle(.secondary).font(.footnote)
+                    }
                     if let error = model.lastError {
                         Text(error).foregroundStyle(.red).font(.footnote)
                     }

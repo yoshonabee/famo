@@ -8191,6 +8191,78 @@
         }
       }
     },
+    "syncRejectedLimit": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some changes exceed sync field limits. Shorten them and save again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分異動超過同步欄位上限，請縮短後再儲存。"
+          }
+        }
+      }
+    },
+    "syncRejectedOther": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sync server rejected some changes."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分異動遭同步伺服器拒絕。"
+          }
+        }
+      }
+    },
+    "syncRejectedQuota": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sync quota is full. Delete data you no longer need, then save again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已達同步配額，請刪除不需要的資料後再儲存。"
+          }
+        }
+      }
+    },
+    "syncResyncMoved": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resync on %2$@ moved %1$@ tasks the server no longer has to Recently Deleted."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 重新同步時，已將 %1$@ 個伺服器上已不存在的任務移到「最近刪除」。"
+          }
+        }
+      }
+    },
     "syncSettings": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",

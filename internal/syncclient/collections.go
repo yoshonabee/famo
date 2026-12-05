@@ -75,7 +75,11 @@ func (r *Runner) pushCollection(ctx context.Context, auth credentials, op tasks.
 		return r.store.ConflictCollectionSync(ctx, op, conflict.Current)
 	case http.StatusBadRequest, http.StatusRequestEntityTooLarge, http.StatusUnprocessableEntity:
 		if resp.Header.Get(accountHeader) == r.account {
-			return r.store.RejectCollectionSync(ctx, op, resp.StatusCode)
+			var body struct {
+				Code string `json:"code"`
+			}
+			_ = readResponse(resp.Body, &body)
+			return r.store.RejectCollectionSyncCode(ctx, op, resp.StatusCode, body.Code)
 		}
 	}
 	return fmt.Errorf("sync Project and Board push returned HTTP %d", resp.StatusCode)

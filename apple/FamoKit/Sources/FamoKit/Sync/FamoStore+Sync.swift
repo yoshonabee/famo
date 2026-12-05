@@ -96,8 +96,9 @@ extension FamoStore {
 
     /// Pauses a definitively rejected operation. Edits made while it was in
     /// flight are retried at once with its base version; otherwise the next
-    /// local edit replaces the rejected snapshot.
-    public func recordSyncRejection(_ op: SyncOperation, status: Int) throws {
+    /// local edit replaces the rejected snapshot. `code` is the protocol error
+    /// code, kept for status output.
+    public func recordSyncRejection(_ op: SyncOperation, status: Int, code: String = "") throws {
         try writer.write { db in
             guard let latest = try Row.fetchOne(db, sql: """
                 SELECT operation_id,document FROM sync_outbox
@@ -106,9 +107,9 @@ extension FamoStore {
                 """, arguments: [op.operationID]) else { return }
             if latest["operation_id"] == op.operationID {
                 try db.execute(sql: """
-                    INSERT INTO sync_rejections(task_id,status) VALUES(?,?)
-                    ON CONFLICT(task_id) DO UPDATE SET status=excluded.status
-                    """, arguments: [op.taskID, status])
+                    INSERT INTO sync_rejections(task_id,status,code) VALUES(?,?,?)
+                    ON CONFLICT(task_id) DO UPDATE SET status=excluded.status,code=excluded.code
+                    """, arguments: [op.taskID, status, code])
             } else {
                 let document: String = latest["document"]
                 try db.execute(sql: "DELETE FROM sync_outbox WHERE task_id=?", arguments: [op.taskID])
@@ -129,6 +130,10 @@ extension FamoStore {
             var changed = false
             for change in changes {
                 changed = try Self.applyChange(db, task: change.task, now: nowDate) || changed
+                try db.execute(sql: """
+                    INSERT OR IGNORE INTO sync_resync_seen(task_id)
+                    SELECT ? WHERE EXISTS(SELECT 1 FROM sync_resync)
+                    """, arguments: [change.task.id])
             }
             try db.execute(sql: "UPDATE sync_binding SET cursor=MAX(cursor,?) WHERE id=1", arguments: [cursor])
             try Self.suppressTriggers(db, false)
@@ -155,9 +160,13 @@ extension FamoStore {
                         taskID: row["task_id"], local: try JSON.decode(FamoTask.self, from: row["local"] as String),
                         remote: try (row["remote"] as String?).map { try JSON.decode(FamoTask.self, from: $0) })
                 }
-            status.rejections = try Row.fetchAll(db, sql: "SELECT task_id,status FROM sync_rejections ORDER BY task_id")
-                .map { SyncRejection(taskID: $0["task_id"], status: $0["status"]) }
+            status.rejections = try Row.fetchAll(db, sql: "SELECT task_id,status,code FROM sync_rejections ORDER BY task_id")
+                .map { SyncRejection(taskID: $0["task_id"], status: $0["status"], code: $0["code"]) }
             status.collections = try Self.collectionStatus(db)
+            if let report = try Row.fetchOne(db, sql: "SELECT moved,finished_at FROM sync_resync_report WHERE id=1"),
+               let finished = Timestamp(rawValue: report["finished_at"]) {
+                status.lastResync = SyncResyncReport(movedToRecentlyDeleted: report["moved"], finishedAt: finished)
+            }
             return status
         }
     }
@@ -252,6 +261,76 @@ extension FamoStore {
         try resolveCollectionConflict(localToken: collection.localToken, remoteVersion: collection.remote.version,
                                       keepLocal: keepLocal)
         return status.conflicts.count + 1
+    }
+
+    // MARK: Resync after compaction
+
+    /// Restarts the download from cursor 0 after the server reports that the
+    /// cursor is older than its compaction horizon. Pending local edits are
+    /// kept; remote snapshots already applied are skipped by version.
+    public func beginSyncResync() throws {
+        try writer.write { db in
+            let active = try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM sync_resync)") ?? false
+            if !active {
+                try db.execute(sql: "DELETE FROM sync_resync_seen")
+                try db.execute(sql: "INSERT INTO sync_resync(id) VALUES(1)")
+            }
+            try db.execute(sql: "UPDATE sync_binding SET cursor=0 WHERE id=1")
+        }
+    }
+
+    /// Whether a full download is in progress.
+    public func syncResyncActive() throws -> Bool {
+        try writer.read { db in try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM sync_resync)") ?? false }
+    }
+
+    /// Runs after a full download reaches the end of the history, like Go's
+    /// `FinishSyncResync`. A task this database received from the server
+    /// before, but that the server no longer has, was deleted on another
+    /// device and its tombstone was compacted away. Such tasks move to
+    /// Recently Deleted unless they have pending local edits or an unresolved
+    /// conflict, which still go through the normal push and conflict flow.
+    /// Returns how many tasks moved; the count is kept for `syncStatus()`.
+    @discardableResult
+    public func finishSyncResync() throws -> Int {
+        let now = environment.timestamp()
+        return try writer.write { db in
+            guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM sync_resync)") ?? false else { return 0 }
+            let gone = try Row.fetchAll(db, sql: """
+                SELECT v.task_id,t.document FROM sync_versions v
+                LEFT JOIN tasks t ON t.id=v.task_id
+                WHERE NOT EXISTS(SELECT 1 FROM sync_resync_seen r WHERE r.task_id=v.task_id)
+                  AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.task_id=v.task_id)
+                  AND NOT EXISTS(SELECT 1 FROM sync_conflicts c WHERE c.task_id=v.task_id)
+                """)
+            try Self.suppressTriggers(db, true)
+            var moved = 0
+            for row in gone {
+                let taskID: String = row["task_id"]
+                if let document = row["document"] as String? {
+                    var task = try JSON.decode(FamoTask.self, from: document)
+                    if task.deletedAt == nil {
+                        task.deletedAt = now
+                        task.updatedAt = now
+                        task.version += 1
+                        try db.execute(sql: "UPDATE tasks SET deleted_at=?,version=?,document=? WHERE id=?",
+                                       arguments: [now.rawValue, task.version, try JSON.encode(task), taskID])
+                        moved += 1
+                    }
+                }
+                // The server no longer knows the task. Restoring it uploads a new task.
+                try db.execute(sql: "DELETE FROM sync_versions WHERE task_id=?", arguments: [taskID])
+                try db.execute(sql: "DELETE FROM sync_deferred WHERE task_id=?", arguments: [taskID])
+            }
+            try Self.suppressTriggers(db, false)
+            try db.execute(sql: "DELETE FROM sync_resync_seen")
+            try db.execute(sql: "DELETE FROM sync_resync")
+            try db.execute(sql: """
+                INSERT INTO sync_resync_report(id,moved,finished_at) VALUES(1,?,?)
+                ON CONFLICT(id) DO UPDATE SET moved=excluded.moved,finished_at=excluded.finished_at
+                """, arguments: [moved, now.rawValue])
+            return moved
+        }
     }
 
     // MARK: Internals

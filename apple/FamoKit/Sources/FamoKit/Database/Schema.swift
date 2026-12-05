@@ -14,6 +14,25 @@ enum Schema {
 
     static let v1 = tasks + collections + sync + syncTriggers + collectionSync
 
+    /// Sync limits: rejection codes and the full download after the server
+    /// compacts its history (`resync_required`).
+    static let v2 = """
+    ALTER TABLE sync_rejections ADD COLUMN code TEXT NOT NULL DEFAULT '';
+    ALTER TABLE sync_collections ADD COLUMN rejection_code TEXT NOT NULL DEFAULT '';
+    CREATE TABLE sync_resync (
+        id INTEGER PRIMARY KEY CHECK(id=1)
+    );
+    CREATE TABLE sync_resync_seen (
+        task_id TEXT PRIMARY KEY NOT NULL
+    );
+    CREATE TABLE sync_resync_report (
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        moved INTEGER NOT NULL,
+        finished_at TEXT NOT NULL
+    );
+
+    """
+
     static let tasks = """
     CREATE TABLE tasks (
         id TEXT PRIMARY KEY,

@@ -16,6 +16,12 @@ type SyncDetails = {
   last_successful_at: string | null
   unsynced_count: number
   conflict_count?: number
+  // Reported by the desktop app only.
+  rejection_codes?: string[]
+  last_resync?: {
+    moved_to_recently_deleted: number
+    finished_at: string
+  } | null
 }
 
 const disabled: SyncDetails = {

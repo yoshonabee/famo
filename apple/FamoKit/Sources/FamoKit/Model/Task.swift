@@ -153,6 +153,7 @@ enum TaskRules {
 
     /// Applies `action` and bumps the version, like Go's `apply`.
     static func apply(_ action: TaskAction, to task: inout FamoTask, now: Timestamp) throws {
+        let before = task
         var added: [TaskLink] = []
         switch action {
         case .rename(let title):
@@ -182,6 +183,7 @@ enum TaskRules {
         }
         task.links += trimmedLinks(added)
         try validate(task)
+        try SyncLimits.check(task, before: before)
         task.version += 1
         task.updatedAt = now
     }
