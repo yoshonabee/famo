@@ -1,0 +1,192 @@
+name: Release
+
+# Builds the macOS app for a version tag and attaches it to a draft GitHub
+# Release. Signing, notarization, and update signing each turn on only when
+# their secrets are configured; see docs/releasing.md.
+#
+# Pull requests that touch the release pipeline run a dry run: no secrets, a
+# throwaway update key, and workflow artifacts instead of a release.
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build/macos/**
+      - scripts/build-macos.sh
+      - scripts/package-macos.sh
+      - scripts/fetch-sparkle.sh
+      - scripts/sparkle-public-key.sh
+      - internal/desktop/updater_darwin.go
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS app
+    runs-on: macos-15
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      RELEASE: ${{ github.event_name == 'push' }}
+      TAG: ${{ github.event_name == 'push' && github.ref_name || 'v0.0.0-dryrun' }}
+      ARCH: universal
+      # Secrets are only exposed to tag builds.
+      MACOS_CERTIFICATE_P12: ${{ github.event_name == 'push' && secrets.MACOS_CERTIFICATE_P12 || '' }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ github.event_name == 'push' && secrets.MACOS_CERTIFICATE_PASSWORD || '' }}
+      MACOS_SIGNING_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+      APPLE_API_KEY_P8: ${{ github.event_name == 'push' && secrets.APPLE_API_KEY_P8 || '' }}
+      APPLE_API_KEY_ID: ${{ github.event_name == 'push' && secrets.APPLE_API_KEY_ID || '' }}
+      APPLE_API_ISSUER_ID: ${{ github.event_name == 'push' && secrets.APPLE_API_ISSUER_ID || '' }}
+      SPARKLE_ED_PRIVATE_KEY: ${{ github.event_name == 'push' && secrets.SPARKLE_ED_PRIVATE_KEY || '' }}
+      SPARKLE_ED_PUBLIC_KEY: ${{ github.event_name == 'push' && vars.SPARKLE_ED_PUBLIC_KEY || '' }}
+      UPDATE_FEED_URL: ${{ vars.UPDATE_FEED_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Read version
+        run: |
+          version=${TAG#v}
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Tag $TAG is not v<major>.<minor>.<patch>" >&2; exit 1 ;;
+          esac
+          echo "FAMO_VERSION=$version" >> "$GITHUB_ENV"
+          case "$version" in *-*) echo "PRERELEASE=true" >> "$GITHUB_ENV" ;; esac
+
+      - name: Create a throwaway update key for the dry run
+        if: env.RELEASE != 'true'
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/dryrun.pem"
+          key=$(openssl pkey -in "$RUNNER_TEMP/dryrun.pem" -outform DER | tail -c 32 | base64)
+          rm "$RUNNER_TEMP/dryrun.pem"
+          echo "::add-mask::$key"
+          echo "SPARKLE_ED_PRIVATE_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Import signing certificate
+        if: env.MACOS_CERTIFICATE_P12 != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -base64 24)
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 -D > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+          identity=${MACOS_SIGNING_IDENTITY:-$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -n 1)}
+          if [ -z "$identity" ]; then
+            echo 'No Developer ID Application identity in MACOS_CERTIFICATE_P12.' >&2
+            exit 1
+          fi
+          echo "FAMO_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Configure software updates
+        if: env.SPARKLE_ED_PRIVATE_KEY != ''
+        run: |
+          public_key=$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | sh scripts/sparkle-public-key.sh)
+          if [ -n "$SPARKLE_ED_PUBLIC_KEY" ] && [ "$SPARKLE_ED_PUBLIC_KEY" != "$public_key" ]; then
+            echo 'SPARKLE_ED_PUBLIC_KEY does not match SPARKLE_ED_PRIVATE_KEY.' >&2
+            exit 1
+          fi
+          feed=${UPDATE_FEED_URL:-https://github.com/$GITHUB_REPOSITORY/releases/latest/download/appcast.xml}
+          echo "FAMO_UPDATE_PUBLIC_KEY=$public_key" >> "$GITHUB_ENV"
+          echo "FAMO_UPDATE_FEED_URL=$feed" >> "$GITHUB_ENV"
+
+      - name: Build app
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+          sh scripts/build-macos.sh
+          codesign -dv --verbose=2 bin/Famo.app 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature)=' || true
+
+      - name: Notarize app
+        if: env.SIGNING_KEYCHAIN != '' && env.APPLE_API_KEY_P8 != ''
+        run: |
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8" sh scripts/notarize-macos.sh bin/Famo.app
+          echo "NOTARIZED=true" >> "$GITHUB_ENV"
+
+      - name: Package
+        run: |
+          sh scripts/package-macos.sh
+          if [ "${NOTARIZED:-}" = true ]; then
+            sh scripts/notarize-macos.sh "bin/dist/Famo-$FAMO_VERSION.dmg"
+          fi
+
+      - name: Generate appcast
+        if: env.FAMO_UPDATE_FEED_URL != ''
+        run: |
+          sparkle=$(sh scripts/fetch-sparkle.sh)
+          mkdir -p bin/appcast
+          cp "bin/dist/Famo-$FAMO_VERSION.zip" bin/appcast/
+          printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | "$sparkle/bin/generate_appcast" \
+            --ed-key-file - \
+            --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/" \
+            --full-release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --link "https://github.com/$GITHUB_REPOSITORY" \
+            bin/appcast
+          cp bin/appcast/appcast.xml bin/dist/appcast.xml
+          cat bin/dist/appcast.xml
+
+      - name: Upload dry-run artifacts
+        if: env.RELEASE != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: famo-macos-dryrun
+          path: bin/dist/
+          retention-days: 7
+
+      - name: Publish draft release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd bin/dist
+          shasum -a 256 Famo-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ./*
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --generate-notes --title "Famo $FAMO_VERSION" \
+              ${PRERELEASE:+--prerelease} ./*
+          fi
+          {
+            echo "### Famo $FAMO_VERSION"
+            echo "- Code signing: ${FAMO_CODESIGN_IDENTITY:-ad-hoc}"
+            echo "- Notarized: ${NOTARIZED:-false}"
+            echo "- Software updates: ${FAMO_UPDATE_FEED_URL:-disabled}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/certificate.p12"

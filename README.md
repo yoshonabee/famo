@@ -170,7 +170,7 @@ Agent 應先讀取這個檔案，再呼叫 `url` 下的 `/health`，確認狀態
 
 「設定 → Agents」可即時開啟或停用桌面版的 Agent API，選擇會儲存在 SQLite。停用時會清除該執行個體的位址檔案，桌面介面可繼續使用。`-addr 127.0.0.1:8789` 可指定固定 port，`-addr ''` 會在本次啟動時停用 API。未指定 `-addr` 時採用儲存的偏好。`-api-info /absolute/path/agent-api.json` 可為隔離測試指定其他位址檔案，`-db` 不會改變預設位址檔案的位置。
 
-目前產物使用本機 ad-hoc 簽章，供本機建置與試用；Developer ID 簽署、公證與自動更新尚未提供。原始碼已保留其他平台可共用的核心，這一版僅支援及驗證 macOS 桌面打包。
+`make desktop` 產生的 App 使用本機 ad-hoc 簽章，且不含自動更新，供本機建置與試用。推送 `v*` tag 時，GitHub Actions 會建置 Universal 版本、打包 zip 與 dmg，並附加到 GitHub Release；設定對應的 secrets 後，會以 Developer ID 簽署、公證，並產生 Sparkle 更新來源。自行建置或發行時，可用 `FAMO_UPDATE_FEED_URL` 與 `FAMO_UPDATE_PUBLIC_KEY` 指向自己的更新來源，未設定時不啟用更新。發行流程、所需 secrets 與建置參數見 [docs/releasing.md](docs/releasing.md)。原始碼已保留其他平台可共用的核心，這一版僅支援及驗證 macOS 桌面打包。
 
 ### 資料升級
 
@@ -330,7 +330,8 @@ web/src/components/ui/ 專案持有的 UI 基礎元件
 web/e2e/               Playwright 瀏覽器驗收
 web/embed.go           內嵌前端建置產物
 build/macos/           App bundle metadata 與圖示
-scripts/build-macos.sh macOS 建置、Universal binary 與本機簽章
+scripts/build-macos.sh macOS 建置、Universal binary、簽章與更新設定
+scripts/package-macos.sh 打包 zip 與 dmg
 ```
 
 原始需求背景見 [personal-task-manager.md](personal-task-manager.md)；目前操作以本文件為準。
