@@ -50,6 +50,14 @@ func (*MenuBar) OpenFamo(boardID string) {
 	}
 }
 
+// OpenSyncConflicts reviews conflicts in the main window, which has room
+// for the side-by-side comparison.
+func (*MenuBar) OpenSyncConflicts() {
+	if window := showFamo(); window != nil {
+		window.EmitEvent("famo:open-sync-conflicts")
+	}
+}
+
 func showFamo() application.Window {
 	app := application.Get()
 	if panel, ok := app.Window.GetByName("menu-bar"); ok {

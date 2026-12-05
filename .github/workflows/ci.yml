@@ -34,6 +34,8 @@ jobs:
             sync/package-lock.json
       - run: npm --prefix web ci
       - run: npm --prefix sync ci
+      - name: Check that iOS strings match the web messages
+        run: node apple/scripts/generate-strings.mjs --check
       - run: go test -race ./...
       - run: npm --prefix sync test
       - name: Install Chromium
