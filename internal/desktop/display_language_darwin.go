@@ -16,6 +16,7 @@ type DisplayLanguage struct {
 }
 
 func (l *DisplayLanguage) Set(locale string) {
+	defer recoverBound(nil)
 	if locale != "zh-TW" && locale != "en" {
 		return
 	}

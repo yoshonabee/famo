@@ -6,6 +6,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { CloudReloadNotice } from './components/cloud-reload-notice'
+import { DiagnosticsNotice } from './components/diagnostics-notice'
+import { installErrorReporting } from './lib/diagnostics'
 import { startCloudEvents } from './lib/cloud-events'
 import { useCloudVersion } from './lib/cloud-version'
 import { LanguageProvider } from './lib/i18n'
@@ -72,6 +74,7 @@ export function renderApp(content: ReactNode, { panel = false } = {}) {
       },
     },
   })
+  installErrorReporting()
   void initializeDesktop(() => {
     void client.invalidateQueries({
       predicate: ({ queryKey: [key] }) =>
@@ -86,6 +89,7 @@ export function renderApp(content: ReactNode, { panel = false } = {}) {
         <QueryClientProvider client={client}>
           {content}
           {isCloudWeb && <CloudSync />}
+          {!isCloudWeb && !panel && <DiagnosticsNotice />}
         </QueryClientProvider>
       </LanguageProvider>
     </React.StrictMode>,

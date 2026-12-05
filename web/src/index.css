@@ -3422,3 +3422,38 @@ label:has(> input:checked) .theme-check {
     padding-inline: 6px;
   }
 }
+.diagnostics-install-id {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.diagnostics-install-id code {
+  overflow-wrap: anywhere;
+}
+.diagnostics-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.diagnostics-notice h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.diagnostics-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

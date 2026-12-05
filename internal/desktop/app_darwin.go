@@ -16,6 +16,7 @@ import (
 
 func Run(cfg Config) error {
 	var backend *Backend
+	boundReporter.Store(cfg.Diagnostics)
 	language := &DisplayLanguage{}
 	agentTools := &AgentTools{language: language}
 	syncSettings := &SyncSettings{path: cfg.syncConfigPath(), dbPath: cfg.DBPath}

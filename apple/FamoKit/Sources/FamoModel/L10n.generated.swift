@@ -100,6 +100,7 @@ public enum L10n {
   public static var `dangerColor`: String { tr("dangerColor", "Danger color") }
   public static var `dark`: String { tr("dark", "Dark") }
   public static var `darkThemes`: String { tr("darkThemes", "Dark themes") }
+  public static var `dataExported`: String { tr("dataExported", "Data exported.") }
   public static var `dateConflict`: String { tr("dateConflict", "This task has changed. Your date choice is still here. Load the latest date and choose again.") }
   public static var `dateNavigation`: String { tr("dateNavigation", "Date navigation") }
   public static var `datedTasks`: String { tr("datedTasks", "Tasks by date") }
@@ -121,6 +122,23 @@ public enum L10n {
   public static func `deletedTaskDate`(_ p1: Any) -> String { tr("deletedTaskDate", " · Task date %1$@", p1) }
   public static var `deletedTaskList`: String { tr("deletedTaskList", "Recently deleted tasks") }
   public static var `deleting`: String { tr("deleting", "Deleting…") }
+  public static var `diagnostics`: String { tr("diagnostics", "Diagnostics and privacy") }
+  public static var `diagnosticsCrashDescription`: String { tr("diagnosticsCrashDescription", "Only the error type, a scrubbed stack trace, the Famo version, and the OS version. Never tasks, Projects, Boards, links, or e-mail.") }
+  public static var `diagnosticsCrashReports`: String { tr("diagnosticsCrashReports", "Send anonymous crash reports") }
+  public static var `diagnosticsDocs`: String { tr("diagnosticsDocs", "Exactly what is sent is listed in docs/privacy-diagnostics.md in the Famo repository. Both options are off by default and you can turn them off at any time.") }
+  public static func `diagnosticsInstallId`(_ p1: Any) -> String { tr("diagnosticsInstallId", "Install ID: %1$@", p1) }
+  public static var `diagnosticsLoadFailed`: String { tr("diagnosticsLoadFailed", "Could not load the diagnostics settings.") }
+  public static func `diagnosticsLocalLog`(_ p1: Any) -> String { tr("diagnosticsLocalLog", "When Famo hits an error it always keeps a short local record in %1$@, with your home directory replaced by ~.", p1) }
+  public static var `diagnosticsNotice`: String { tr("diagnosticsNotice", "Diagnostics notice") }
+  public static var `diagnosticsNoticeBody`: String { tr("diagnosticsNoticeBody", "You can choose to send anonymous crash reports and usage statistics. Both are off, and nothing is sent until you turn them on in Settings.") }
+  public static var `diagnosticsNoticeDismiss`: String { tr("diagnosticsNoticeDismiss", "Not now") }
+  public static var `diagnosticsNoticeOpen`: String { tr("diagnosticsNoticeOpen", "Open settings") }
+  public static var `diagnosticsNoticeTitle`: String { tr("diagnosticsNoticeTitle", "Help improve Famo") }
+  public static var `diagnosticsResetInstallId`: String { tr("diagnosticsResetInstallId", "Reset install ID") }
+  public static var `diagnosticsSaveFailed`: String { tr("diagnosticsSaveFailed", "Could not save the diagnostics settings. Try again.") }
+  public static var `diagnosticsUnconfigured`: String { tr("diagnosticsUnconfigured", "This build has no remote service configured, so no diagnostic data is ever sent.") }
+  public static var `diagnosticsUsageDescription`: String { tr("diagnosticsUsageDescription", "Only rough count ranges for a fixed set of events (such as launches and tasks created), a random install ID, the Famo version, and the OS version.") }
+  public static var `diagnosticsUsageStatistics`: String { tr("diagnosticsUsageStatistics", "Share anonymous usage statistics") }
   public static var `discardDraftAndReload`: String { tr("discardDraftAndReload", "Discard draft and load the latest version") }
   public static var `discardTitleAndReload`: String { tr("discardTitleAndReload", "Discard draft and load the latest title") }
   public static var `dismissNotice`: String { tr("dismissNotice", "Dismiss notice") }
@@ -130,6 +148,17 @@ public enum L10n {
   public static var `draftConflict`: String { tr("draftConflict", "This task has changed. Your draft is still here.") }
   public static func `dragTask`(_ p1: Any) -> String { tr("dragTask", "Drag to reorder %1$@", p1) }
   public static var `dragToReorder`: String { tr("dragToReorder", "Drag to reorder") }
+  public static var `driveBackup`: String { tr("driveBackup", "Google Drive backup") }
+  public static var `driveBackupAuthorizing`: String { tr("driveBackupAuthorizing", "After choosing the file, finish Google authorization in your browser.") }
+  public static var `driveBackupChooseClient`: String { tr("driveBackupChooseClient", "Choose OAuth client JSON") }
+  public static var `driveBackupDescription`: String { tr("driveBackupDescription", "Save a snapshot of your tasks and local database settings to My Drive.") }
+  public static var `driveBackupDisconnect`: String { tr("driveBackupDisconnect", "Remove local authorization") }
+  public static var `driveBackupDone`: String { tr("driveBackupDone", "Backed up to Google Drive.") }
+  public static var `driveBackupNow`: String { tr("driveBackupNow", "Back up now") }
+  public static var `driveBackupReauthorize`: String { tr("driveBackupReauthorize", "Reauthorize") }
+  public static var `driveBackupSetup`: String { tr("driveBackupSetup", "To get started, enable the Drive API in Google Cloud and download a Desktop app OAuth client JSON.") }
+  public static var `driveBackupSetupLink`: String { tr("driveBackupSetupLink", "View Google setup instructions") }
+  public static var `driveBackupUploading`: String { tr("driveBackupUploading", "Creating and uploading the SQLite backup…") }
   public static var `duplicateThemeName`: String { tr("duplicateThemeName", "That theme name is already in use. Choose a different name.") }
   public static var `earlierTaskList`: String { tr("earlierTaskList", "Earlier incomplete tasks") }
   public static func `earlierTasksCount`(_ p1: Any) -> String { tr("earlierTasksCount", "Earlier incomplete (%1$@)", p1) }
@@ -146,7 +175,17 @@ public enum L10n {
   public static var `enterToAdd`: String { tr("enterToAdd", "Press Enter to add") }
   public static var `exportCurrentTheme`: String { tr("exportCurrentTheme", "Export current theme") }
   public static var `exportCustomThemes`: String { tr("exportCustomThemes", "Export all custom themes") }
+  public static var `exportData`: String { tr("exportData", "Export data…") }
+  public static var `exportDataDescription`: String { tr("exportDataDescription", "Export your local tasks, Projects, Boards, and settings to a file. JSON is a complete backup that another Famo can import; CSV contains only tasks and opens in Excel or Google Sheets.") }
+  public static var `exportDataFormat`: String { tr("exportDataFormat", "Format") }
+  public static var `exportDataPrivacy`: String { tr("exportDataPrivacy", "The file has no sync settings or credentials, but it contains your task content and local folder paths. Keep it safe.") }
+  public static var `exportDataSubmit`: String { tr("exportDataSubmit", "Export") }
+  public static var `exportDataTitle`: String { tr("exportDataTitle", "Export data") }
   public static func `exportFailed`(_ p1: Any) -> String { tr("exportFailed", "Export failed: %1$@", p1) }
+  public static var `exportFormatCsv`: String { tr("exportFormatCsv", "CSV: tasks only, for spreadsheets") }
+  public static var `exportFormatJson`: String { tr("exportFormatJson", "JSON: complete data, can be re-imported") }
+  public static var `exportIncludeDeleted`: String { tr("exportIncludeDeleted", "Include Recently Deleted tasks") }
+  public static var `exportingData`: String { tr("exportingData", "Exporting…") }
   public static var `filterProjects`: String { tr("filterProjects", "Filter Projects") }
   public static var `followSystem`: String { tr("followSystem", "Follow system") }
   public static var `followSystemDescription`: String { tr("followSystemDescription", "Use Moss in light mode and Midnight in dark mode.") }

@@ -66,12 +66,14 @@ const (
 )
 
 func (item *LoginItem) Status() loginItemStatus {
+	defer recoverBound(nil)
 	item.mu.Lock()
 	defer item.mu.Unlock()
 	return currentLoginItemStatus()
 }
 
-func (item *LoginItem) SetEnabled(enabled bool) error {
+func (item *LoginItem) SetEnabled(enabled bool) (boundErr error) {
+	defer recoverBound(&boundErr)
 	item.mu.Lock()
 	defer item.mu.Unlock()
 
@@ -97,6 +99,7 @@ func (item *LoginItem) SetEnabled(enabled bool) error {
 }
 
 func (item *LoginItem) OpenSettings() {
+	defer recoverBound(nil)
 	application.InvokeSync(func() { C.famoOpenLoginItemSettings() })
 }
 
