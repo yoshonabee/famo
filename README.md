@@ -94,6 +94,28 @@ macOS 桌面版可在「設定 → 一般 → 啟動」勾選「登入 Mac 時�
 
 在「設定 → 一般」的「本機資料」裡按「清理資料」，確認後會從本機 SQLite 永久移除刪除滿 7 天的任務及其排序資料。完成後會顯示清理筆數，已清理的任務無法在 Famo 中還原。
 
+## 匯出與匯入資料
+
+在「設定 → 一般 → 本機資料」按「匯出資料…」，選擇格式，並決定是否包含「最近刪除」的任務。桌面版會開啟 macOS 儲存視窗，瀏覽器版直接下載。
+
+- **JSON**：完整備份，含所有任務（含已完成）、Project、Board、連結、日期與 Agent 工作區設定，並記錄格式名稱 `famo-export`、版本與 Famo 版本。可匯入另一台 Famo。
+- **CSV**：僅任務，欄位為 `id`、`title`、`notes`、`date`、`project`、`completed_at`、`created_at`、`updated_at`、`links`、`deleted_at`。UTF-8 並含 BOM，Excel 可直接開啟；以 `=`、`+`、`-`、`@` 開頭的儲存格會加上 `'`，避免被當成公式執行。
+
+檔案不含同步設定、憑證或 token，但含任務內容與本機資料夾路徑，請妥善保管。
+
+![匯出資料對話框](https://raw.githubusercontent.com/yoshonabee/famo/88a2a8a77c7bf004c3e0a3294bf4d767b472c0e5/docs/screenshots/data-export.png)
+
+命令列版可在不開啟介面時匯出與匯入（`-db` 請指向要處理的資料庫）：
+
+```sh
+./bin/famo export --db data/famo.db --format json -o famo-export.json
+./bin/famo export --db data/famo.db --format csv --include-deleted -o tasks.csv
+./bin/famo import --db other/famo.db --file famo-export.json --dry-run
+./bin/famo import --db other/famo.db --file famo-export.json
+```
+
+匯入預設以任務 ID 合併：已存在的項目不會被覆蓋，重複匯入也不會產生重複；`--mode new` 則全部當作新資料。整個檔案在單一交易內匯入，失敗不會留下部分資料。本機 API 的 `GET /api/export?format=json|csv&include_deleted=true` 供網頁與桌面介面使用，不開放給 Agent API。檔案欄位、與同步匯出格式的關係和匯入規則見 [docs/data-export.md](docs/data-export.md)。
+
 ## 日期與跨日整理
 
 日期代表安排處理的那一天，可留空。日期頁只顯示所屬日期的任務，未完成在上、已完成在下，並顯示完成數。日期頁和「已完成」頁皆將最近完成的任務排在最前。勾選完成或恢復任務都不改變所屬日期；今天補勾昨天的任務，仍留在昨天。
@@ -341,7 +363,7 @@ cmd/famo/              啟動、參數、結束處理
 cmd/famo-desktop/      macOS Wails 桌面入口
 internal/desktop/     桌面視窗、固定資料目錄、共用資料庫及 Agent API 生命週期
 internal/tasks/        資料模型、自訂選項、領域操作、SQLite 持久化與遷移
-internal/server/       chi HTTP API、本機來源驗證、靜態檔案
+internal/server/       chi HTTP API、本機來源驗證、靜態檔案、資料匯出下載
 web/src/               React 每日清單與輕量詳情
 web/src/components/ui/ 專案持有的 UI 基礎元件
 web/e2e/               Playwright 瀏覽器驗收
