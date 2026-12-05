@@ -33,6 +33,8 @@
 
 可選擇啟用 Mac 與手機的任務、Project 和 Board 同步。手機網頁主要用來瀏覽 Board、搜尋任務和快速新增。底部可切換 Boards、Projects 和搜尋，浮動 `+` 開啟與 Mac `⌘T` 相同的快速新增流程。點任務可調整或清除日期。Mac 和網頁都會顯示同步狀態。Mac 離線時可繼續工作，恢復連線後背景同步。設定、自行部署和本機驗證見 [跨裝置同步文件](docs/sync.md)。
 
+原生 iOS App 正在開發中，位於 `apple/`，使用 SwiftUI 與裝置上的 SQLite，可離線操作並透過同一個 Worker 同步。建置與在模擬器或 iPhone 執行的方式見 [apple/README.md](apple/README.md)。
+
 ## Projects
 
 從側欄的「Projects」按 + 建立分類，點選名稱即可查看該 Project 的待辦及已完成任務。點選側欄中 Project 右側的編輯按鈕，可修改名稱和顏色，或確認後永久刪除該 Project。任務會保留並改為未分類，包含最近刪除中仍可還原的任務。相關 Board 會移除這個 Project 的篩選。新建時預設從 9 款顏色隨機挑選，可改選色票、使用調色盤或輸入 `#RRGGBB` 色碼。在 Project 頁面新增時，任務預設歸入目前的 Project，也可在快速新增浮窗改選分類。
@@ -230,7 +232,7 @@ npm run format:check
 
 瀏覽器驗收會啟動獨立的 `127.0.0.1:8788` 伺服器，使用暫存目錄中的 SQLite，不接觸個人資料庫。測試涵蓋資料升級、URL 連結、任務原子寫入、今日新增與完成紀錄、跨日保留脈絡、拖曳排序、直接編輯、版本衝突草稿，以及手機操作。
 
-GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。CI 使用 Linux runner 執行 Go 與 Worker 測試，以及本機版和同步版的 Chromium 驗收與[同步整合測試](docs/sync.md#本機驗證)。
+GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。CI 使用 Linux runner 執行 Go 與 Worker 測試，以及本機版和同步版的 Chromium 驗收與[同步整合測試](docs/sync.md#本機驗證)。`apple/`、共用協定案例或字串變更時，另以 macOS runner 執行 iOS 測試與模擬器建置。
 
 ## Agent API
 
@@ -343,6 +345,7 @@ web/e2e/               Playwright 瀏覽器驗收
 web/embed.go           內嵌前端建置產物
 build/macos/           App bundle metadata 與圖示
 scripts/build-macos.sh macOS 建置、Universal binary 與本機簽章
+apple/                 原生 iOS App（SwiftUI）與 FamoKit Swift package
 ```
 
 原始需求背景見 [personal-task-manager.md](personal-task-manager.md)；目前操作以本文件為準。
