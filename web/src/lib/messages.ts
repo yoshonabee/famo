@@ -228,6 +228,32 @@ export const messages = {
   exportCurrentTheme: ['匯出目前主題', 'Export current theme'],
   exportCustomThemes: ['匯出全部自訂主題', 'Export all custom themes'],
   exportFailed: ['匯出失敗：{1}', 'Export failed: {1}'],
+  exportData: ['匯出資料…', 'Export data…'],
+  exportDataTitle: ['匯出資料', 'Export data'],
+  exportDataDescription: [
+    '將本機的任務、Project、Board 和設定匯出成檔案。JSON 是完整備份，可匯入另一台 Famo；CSV 只含任務，可用 Excel 或 Google 試算表開啟。',
+    'Export your local tasks, Projects, Boards, and settings to a file. JSON is a complete backup that another Famo can import; CSV contains only tasks and opens in Excel or Google Sheets.',
+  ],
+  exportDataFormat: ['格式', 'Format'],
+  exportFormatJson: [
+    'JSON：完整資料，可重新匯入',
+    'JSON: complete data, can be re-imported',
+  ],
+  exportFormatCsv: [
+    'CSV：僅任務，適用試算表',
+    'CSV: tasks only, for spreadsheets',
+  ],
+  exportIncludeDeleted: [
+    '包含最近刪除的任務',
+    'Include Recently Deleted tasks',
+  ],
+  exportDataPrivacy: [
+    '檔案不含同步設定或憑證，但包含任務內容與本機資料夾路徑，請妥善保管。',
+    'The file has no sync settings or credentials, but it contains your task content and local folder paths. Keep it safe.',
+  ],
+  exportDataSubmit: ['匯出', 'Export'],
+  exportingData: ['匯出中…', 'Exporting…'],
+  dataExported: ['已匯出資料。', 'Data exported.'],
   filterProjects: ['篩選 Project', 'Filter Projects'],
   followSystem: ['跟隨系統', 'Follow system'],
   followSystemDescription: [

@@ -126,6 +126,49 @@ export async function exportThemeFile(contents: string, filename: string) {
   return true
 }
 
+export type DataExportFormat = 'json' | 'csv'
+
+// Desktop saves through a native dialog and streams from the database to the
+// chosen file. The browser downloads the file served by GET /api/export.
+// Resolves to false when the user cancels the save dialog.
+export async function exportData(
+  format: DataExportFormat,
+  includeDeleted: boolean,
+) {
+  if (isDesktop()) {
+    const { Call } = await import('@wailsio/runtime')
+    return (await Call.ByName(
+      'famo/internal/desktop.DataExport.Save',
+      format,
+      includeDeleted,
+    )) as boolean
+  }
+  const query = new URLSearchParams({
+    format,
+    include_deleted: String(includeDeleted),
+  })
+  const res = await fetch(`/api/export?${query}`)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: string
+    } | null
+    throw new Error(body?.error ?? `HTTP ${res.status}`)
+  }
+  const filename =
+    /filename="([^"]+)"/.exec(
+      res.headers.get('Content-Disposition') ?? '',
+    )?.[1] ?? `famo-export.${format}`
+  const url = URL.createObjectURL(await res.blob())
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
+}
+
 export type AgentToolsState = {
   api_url: string
   cli_installed: boolean

@@ -45,6 +45,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 			write(w, 200, workspace)
 		})
 		if settingsEditable {
+			r.Get("/export", exportHandler(store))
 			r.Post("/tasks/recently-deleted/cleanup", func(w http.ResponseWriter, r *http.Request) {
 				var in struct {
 					Confirm bool `json:"confirm"`
@@ -220,6 +221,9 @@ func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
+				if err == http.ErrAbortHandler {
+					panic(err)
+				}
 				log.Printf("request panic: %v", err)
 				write(w, 500, map[string]string{"error": "伺服器發生錯誤，請重試"})
 			}

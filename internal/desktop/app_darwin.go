@@ -19,6 +19,7 @@ func Run(cfg Config) error {
 	language := &DisplayLanguage{}
 	agentTools := &AgentTools{language: language}
 	syncSettings := &SyncSettings{path: cfg.syncConfigPath(), dbPath: cfg.DBPath}
+	dataExport := &DataExport{language: language}
 	menuBar := &MenuBar{refresh: make(chan struct{}, 1)}
 	assets := application.BundledAssetFileServer(web.Assets())
 	app := application.New(application.Options{
@@ -37,6 +38,7 @@ func Run(cfg Config) error {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 		Services: []application.Service{
 			application.NewService(&ThemeFiles{language: language}),
+			application.NewService(dataExport),
 			application.NewService(menuBar),
 			application.NewService(agentTools),
 			application.NewService(syncSettings),
@@ -63,6 +65,7 @@ func Run(cfg Config) error {
 		return err
 	}
 	agentTools.backend = backend
+	dataExport.store = backend.store
 	syncSettings.store = backend.store
 	syncSettings.backend = backend
 	defer backend.Close()
