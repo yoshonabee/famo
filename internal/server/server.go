@@ -45,6 +45,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 			write(w, 200, workspace)
 		})
 		if settingsEditable {
+			r.Get("/export", exportHandler(store))
 			r.Post("/tasks/recently-deleted/cleanup", func(w http.ResponseWriter, r *http.Request) {
 				var in struct {
 					Confirm bool `json:"confirm"`
@@ -75,6 +76,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 				}
 				write(w, 200, saved)
 			})
+			syncConflictRoutes(r, store)
 		}
 		projectRoutes(r, store, settingsEditable)
 		boardRoutes(r, store)
@@ -191,7 +193,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 	r.Group(api)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/tasks/") ||
-			strings.HasPrefix(r.URL.Path, "/projects/") || strings.HasPrefix(r.URL.Path, "/boards/") {
+			strings.HasPrefix(r.URL.Path, "/projects/") || strings.HasPrefix(r.URL.Path, "/boards/") || strings.HasPrefix(r.URL.Path, "/sync/") {
 			write(w, 404, map[string]string{"error": "找不到 API"})
 			return
 		}
@@ -220,6 +222,9 @@ func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
+				if err == http.ErrAbortHandler {
+					panic(err)
+				}
 				log.Printf("request panic: %v", err)
 				write(w, 500, map[string]string{"error": "伺服器發生錯誤，請重試"})
 			}
