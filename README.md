@@ -98,7 +98,7 @@ macOS 桌面版可在「設定 → 一般 → 啟動」勾選「登入 Mac 時�
 
 檔案不含同步設定、憑證或 token，但含任務內容與本機資料夾路徑，請妥善保管。
 
-![匯出資料對話框](https://raw.githubusercontent.com/yoshonabee/famo/COMMIT/docs/screenshots/data-export.png)
+![匯出資料對話框](https://raw.githubusercontent.com/yoshonabee/famo/88a2a8a77c7bf004c3e0a3294bf4d767b472c0e5/docs/screenshots/data-export.png)
 
 命令列版可在不開啟介面時匯出與匯入（`-db` 請指向要處理的資料庫）：
 
