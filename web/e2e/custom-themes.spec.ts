@@ -24,6 +24,7 @@ const themeFile = (themes = [sampleTheme]) => ({
 })
 async function openSettings(page: Page) {
   await page.getByRole('button', { name: '設定', exact: true }).click()
+  await page.getByRole('button', { name: '外觀', exact: true }).click()
 }
 async function importJSON(page: Page, value: unknown) {
   await page.getByLabel('匯入主題檔案').setInputFiles({
@@ -63,6 +64,9 @@ test('設定位於側欄底部，桌面選單事件會開啟設定且保留新�
     page.getByRole('heading', { name: '設定', exact: true }),
   ).toBeVisible()
   await expect(settings).toHaveAttribute('aria-current', 'page')
+  await expect(
+    page.getByRole('button', { name: '一般', exact: true }),
+  ).toHaveAttribute('aria-current', 'true')
   await page.getByRole('button', { name: '今日任務', exact: true }).click()
   await expect(capture).toHaveValue('選單切換前的草稿')
   await request.post('/api/tasks', { data: { title: '選單跳轉驗收' } })
@@ -128,7 +132,9 @@ test('調色盤預覽、新增、重開、編輯及刪除自訂主題', async ({
   await expect(editor).toBeVisible()
   await expect(page.getByRole('radio')).toHaveCount(13)
   await editor.getByLabel('頁面背景色碼').fill('#182822')
-  await editor.screenshot({ path: '/private/tmp/famo-theme-palette.png' })
+  await editor.screenshot({
+    path: test.info().outputPath('famo-theme-palette.png'),
+  })
   await editor.getByRole('button', { name: '儲存主題', exact: true }).click()
   await expect(
     page.getByRole('radio', { name: '我的薄荷', exact: true }),
@@ -199,7 +205,7 @@ test('內建與自訂主題可匯出、匯入，重名保留兩份，整包可�
   const bundle = await exportedJSON(page, '匯出全部自訂主題')
   expect(bundle.themes).toHaveLength(2)
   expect(bundle.themes[0].colors).toEqual(exported.themes[0].colors)
-  const freshContext = await browser.newContext()
+  const freshContext = await browser.newContext({ locale: 'zh-TW' })
   try {
     const fresh = await freshContext.newPage()
     await fresh.goto(page.url())
@@ -343,7 +349,7 @@ test('手機調色盤可操作，取消不套用配色且畫面不溢出', async
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await editor.screenshot({
-    path: '/private/tmp/famo-theme-palette-mobile.png',
+    path: test.info().outputPath('famo-theme-palette-mobile.png'),
   })
   await editor.getByRole('button', { name: '取消', exact: true }).click()
   await expect(editor).toHaveCount(0)

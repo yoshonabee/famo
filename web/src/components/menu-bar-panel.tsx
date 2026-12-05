@@ -2,9 +2,17 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, Circle, RefreshCw } from 'lucide-react'
 import { MenuBarBoardPicker } from '@/components/menu-bar-board-picker'
+import { SyncStatusIndicator } from '@/components/sync-status-indicator'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ApiError, request, type Board, type Task } from '@/lib/api'
+import {
+  ApiError,
+  request,
+  updateCloudTaskQueries,
+  type Board,
+  type Task,
+} from '@/lib/api'
+import { isCloudWeb } from '@/lib/environment'
 import { localDate } from '@/lib/calendar'
 import { hideMenuBar, openFamo, selectMenuBarBoard } from '@/lib/desktop'
 import {
@@ -26,6 +34,7 @@ function MenuBarTask({ task }: { task: Task }) {
         version: snapshot.version,
       }),
     onSuccess: async (updated) => {
+      if (isCloudWeb) return updateCloudTaskQueries(client)
       await client.cancelQueries({ queryKey: ['tasks'] })
       client.setQueryData<Task[]>(['tasks'], (items) =>
         items?.map((item) => (item.id === updated.id ? updated : item)),
@@ -240,8 +249,9 @@ export function MenuBarPanel() {
           </ul>
         )}
       </div>
-      <footer className="menu-bar-version">
-        famo {import.meta.env.FAMO_VERSION}
+      <footer className="menu-bar-version flex items-center justify-end gap-2">
+        <SyncStatusIndicator />
+        <span>famo {import.meta.env.FAMO_VERSION}</span>
       </footer>
     </div>
   )

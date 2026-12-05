@@ -1,5 +1,50 @@
 // The first entry is Traditional Chinese, the second is English.
 export const messages = {
+  driveBackup: ['Google Drive 備份', 'Google Drive backup'],
+  driveBackupAuthorizing: [
+    '選擇檔案後，請在瀏覽器完成 Google 授權。',
+    'After choosing the file, finish Google authorization in your browser.',
+  ],
+  driveBackupChooseClient: [
+    '選擇 OAuth 用戶端 JSON',
+    'Choose OAuth client JSON',
+  ],
+  driveBackupDescription: [
+    '將包含任務與本機資料庫設定的快照存到「我的雲端硬碟」。',
+    'Save a snapshot of your tasks and local database settings to My Drive.',
+  ],
+  driveBackupDisconnect: ['移除本機授權', 'Remove local authorization'],
+  driveBackupDone: ['已備份至 Google Drive。', 'Backed up to Google Drive.'],
+  driveBackupNow: ['立即備份', 'Back up now'],
+  driveBackupReauthorize: ['重新授權', 'Reauthorize'],
+  driveBackupSetup: [
+    '首次使用請在 Google Cloud 啟用 Drive API，並下載「桌面應用程式」OAuth 用戶端 JSON。',
+    'To get started, enable the Drive API in Google Cloud and download a Desktop app OAuth client JSON.',
+  ],
+  driveBackupSetupLink: [
+    '查看 Google 設定說明',
+    'View Google setup instructions',
+  ],
+  driveBackupUploading: [
+    '正在建立並上傳 SQLite 備份…',
+    'Creating and uploading the SQLite backup…',
+  ],
+  statistics: ['統計', 'Statistics'],
+  statisticsAllProjects: ['所有任務', 'All tasks'],
+  statisticsOverview: ['任務總覽', 'Task overview'],
+  statisticsOpen: ['未完成', 'Open'],
+  statisticsOverdue: ['逾期', 'Overdue'],
+  statisticsRecentCompletions: [
+    '最近 7 天完成的任務',
+    'Tasks completed in the last 7 days',
+  ],
+  reloadWeb: ['重新整理', 'Reload'],
+  reloadWebAvailable: ['Famo 有新版', 'A new version of Famo is available'],
+  reloadWebRequired: ['請重新整理 Famo', 'Reload Famo to continue'],
+  reloadWebRequiredDescription: [
+    '目前的頁面版本已無法同步。重新整理會載入相容版本，並重試尚未確認的同步寫入。',
+    'This page version can no longer sync. Reload to get a compatible version and retry pending writes.',
+  ],
   add: ['加入', 'Add'],
   addBoard: ['新增 Board', 'Add Board'],
   addingNamedTask: ['正在新增任務：{1}', 'Adding task: {1}'],
@@ -39,6 +84,19 @@ export const messages = {
     'Board 已更新。請重新開啟編輯視窗以取得最新設定。',
     'This Board has changed. Reopen the editor to see its latest settings.',
   ],
+  boardCloudConflict: [
+    '同步時 Board 已更新。請核對最新設定與草稿後再儲存。',
+    'This Board changed during sync. Review the latest settings and your draft before saving.',
+  ],
+  boardCloudCreateConflict: [
+    '同步時 Board 清單已更新。草稿已保留，可以再試一次。',
+    'The Board list changed during sync. Your draft is ready to retry.',
+  ],
+  latestBoardSettings: [
+    '最新名稱為「{1}」，顯示的 Projects 為 {2}。',
+    'The latest name is “{1}” and its Projects are {2}.',
+  ],
+  reviewBoardDraft: ['保留草稿', 'Keep draft'],
   boardEditorDescription: [
     '設定 Board 名稱、圖示和顯示的 Projects。',
     'Name the Board, choose an icon, and select which Projects it shows.',
@@ -93,7 +151,6 @@ export const messages = {
     '無法關閉面板，請重試。',
     'Could not close the panel. Try again.',
   ],
-  collapseSidebar: ['收合側邊欄', 'Collapse sidebar'],
   colorPickerFor: ['{1}調色盤', '{1} color picker'],
   commandCopied: ['已複製指令', 'Command copied'],
   completed: ['已完成', 'Completed'],
@@ -197,8 +254,6 @@ export const messages = {
   ],
   enableAgentApi: ['開啟本機 Agent API', 'Enable local Agent API'],
   enterToAdd: ['Enter 新增', 'Press Enter to add'],
-  expandProjectNavigation: ['展開 Project 導覽', 'Expand Project navigation'],
-  expandSidebar: ['展開側邊欄', 'Expand sidebar'],
   exportCurrentTheme: ['匯出目前主題', 'Export current theme'],
   exportCustomThemes: ['匯出全部自訂主題', 'Export all custom themes'],
   exportFailed: ['匯出失敗：{1}', 'Export failed: {1}'],
@@ -260,6 +315,29 @@ export const messages = {
   livePreview: ['即時預覽', 'Live preview'],
   loadBoardFailed: ['無法讀取 Board。', 'Could not load Board.'],
   loading: ['讀取中…', 'Loading…'],
+  loginItemStartup: ['啟動', 'Startup'],
+  loginItemAtLogin: ['登入 Mac 時自動開啟 Famo', 'Open Famo at login'],
+  loginItemUnavailable: [
+    '請從 Famo.app 開啟桌面版以使用此設定。',
+    'Open the desktop app from Famo.app to use this setting.',
+  ],
+  loginItemApproval: [
+    '請在 macOS 的「登入項目」中允許 Famo，才能在登入時自動開啟。',
+    'Allow Famo in macOS Login Items so it can open at login.',
+  ],
+  loginItemOpenSettings: ['開啟登入項目設定', 'Open Login Items Settings'],
+  loginItemLoadFailed: [
+    '無法讀取登入項目設定。',
+    'Could not read the login item setting.',
+  ],
+  loginItemSaveFailed: [
+    '無法變更登入項目設定。',
+    'Could not change the login item setting.',
+  ],
+  loginItemOpenFailed: [
+    '無法開啟登入項目設定。',
+    'Could not open Login Items Settings.',
+  ],
   loadingAgentTools: ['正在讀取 Agent 工具設定…', 'Loading Agent tools…'],
   loadingProjects: ['載入 Project 中…', 'Loading Projects…'],
   loadingToday: ['正在讀取今日任務…', "Loading today's tasks…"],
@@ -274,8 +352,77 @@ export const messages = {
     '無法讀取任務，請重試。',
     'Could not load tasks. Try again.',
   ],
+  syncSettings: ['跨裝置同步', 'Cross-device sync'],
+  syncNow: ['同步', 'Sync now'],
+  syncStatusSyncing: ['同步中', 'Syncing'],
+  syncStatusOffline: ['離線', 'Offline'],
+  syncStatusSynced: ['已同步', 'Synced'],
+  syncStatusError: ['同步失敗', 'Sync failed'],
+  syncStatusConflict: ['同步衝突', 'Sync conflict'],
+  syncLastSuccessfulAt: ['上次同步：{1}', 'Last synced: {1}'],
+  syncJustNow: ['剛剛', 'just now'],
+  syncNotYetSuccessful: ['尚未成功同步', 'No successful sync yet'],
+  syncUnsyncedCount: ['待同步異動：{1}', 'Unsynced changes: {1}'],
+  syncURL: ['同步網址', 'Sync URL'],
+  syncAccount: ['同步帳號', 'Sync account'],
+  syncInterval: ['輪詢間隔（秒）', 'Polling interval (seconds)'],
+  syncSettingsDescription: [
+    '設定會寫入 famo-sync.json，完全退出並重開 Famo 後套用。',
+    'Famo saves these settings to famo-sync.json and applies them after you quit and reopen the app.',
+  ],
+  syncSettingsLoadFailed: [
+    '無法讀取同步設定。',
+    'Could not read sync settings.',
+  ],
+  syncSettingsSaveFailed: [
+    '無法儲存同步設定。',
+    'Could not save sync settings.',
+  ],
+  syncSettingsSaved: [
+    '同步設定已儲存。按 ⌘Q 完全退出 Famo，再重開以套用。',
+    'Sync settings saved. Press ⌘Q to quit Famo, then reopen it to apply them.',
+  ],
+  syncSetupGuide: ['設定教學', 'Setup guide'],
+  syncSetupTitle: ['設定跨裝置同步', 'Set up cross-device sync'],
+  syncSetupIntro: [
+    '準備 Worker 的網址和帳號，以及 Cloudflare Access service token。',
+    'You’ll need the Worker URL and account ID, plus a Cloudflare Access service token.',
+  ],
+  syncSetupWorker: [
+    '部署 Cloudflare Worker 與 D1，並在 Access 啟用 Service Auth。',
+    'Deploy the Cloudflare Worker and D1, and enable Service Auth in Access.',
+  ],
+  syncSetupDeploymentLink: ['查看部署指南', 'View deployment guide'],
+  syncSetupEnter: [
+    '填入 Worker 的 HTTPS 網址和 ACCESS_ACCOUNT_ID。網址填到主機名，輪詢間隔可留預設值。',
+    'Enter the Worker HTTPS origin and its ACCESS_ACCOUNT_ID. You can keep the default polling interval.',
+  ],
+  syncSetupKeychain: [
+    '在「鑰匙圈存取」選登入鑰匙圈，按 ⌘N 建立兩筆密碼項目。兩筆的帳號都填上一步的同步帳號，並將範例網址換成你的 Worker 網址。',
+    'In Keychain Access, select the login keychain and press ⌘N to add two password items. Use the sync account for both and replace the example URL with your Worker URL.',
+  ],
+  syncSetupKeychainItem: [
+    '使用 {1} 作為密碼。',
+    'Use the token’s {1} as the password.',
+  ],
+  syncSetupRestart: [
+    '儲存設定後，按 ⌘Q 完全退出再重開 Famo。首次同步會上傳這份資料庫的任務、Project 和 Board。新增一筆測試任務，確認能在手機的同步網頁看到。',
+    'Save the settings, then press ⌘Q to quit and reopen Famo. The first sync uploads tasks, Projects, and Boards from this database. Create a test task and check that it appears on the mobile site.',
+  ],
   localData: ['本機資料', 'Local data'],
   mainNavigation: ['主要導覽', 'Main navigation'],
+  mobileBoards: ['Boards', 'Boards'],
+  mobileProjects: ['Projects', 'Projects'],
+  mobileSwitchBoard: ['切換 Board：{1}', 'Switch board: {1}'],
+  mobileBoardMenuDescription: [
+    '選擇要瀏覽或編輯的 Board。',
+    'Choose a board to open or edit.',
+  ],
+  mobileTaskDetailsDescription: [
+    '查看任務內容、日期與 Project。',
+    'View the task, date, and Project.',
+  ],
+  noProjects: ['尚無 Project', 'No Projects yet'],
   mainTaskList: ['主要任務列表', 'Main task list'],
   mainWindowTitle: ['Famo · 個人任務工作台', 'Famo · Personal task workspace'],
   markIncomplete: ['恢復為未完成', 'Mark incomplete'],
@@ -361,6 +508,10 @@ export const messages = {
   projectColorPicker: ['Project 調色盤', 'Project color picker'],
   projectCompleted: ['Project 已完成', 'Completed Project tasks'],
   projectCompletedTasks: ['Project 已完成任務', 'Completed Project tasks'],
+  projectCloudCreateConflict: [
+    '同步時 Project 清單已更新。草稿已保留，可以再試一次。',
+    'The Project list changed during sync. Your draft is ready to retry.',
+  ],
   projectConflict: [
     'Project 已更新，目前名稱為「{1}」。請確認後再儲存。',
     'This Project has changed. Its current name is “{1}”. Review it before saving.',
@@ -368,6 +519,10 @@ export const messages = {
   projectEditorDescription: [
     '編輯 Project 名稱、顏色和 Agent 工作區。',
     'Edit the Project name, color, and Agent workspace.',
+  ],
+  cloudProjectEditorDescription: [
+    '編輯 Project 的名稱與顏色。',
+    'Edit the Project name and color.',
   ],
   projectFilterCaptureHint: [
     '直接在清單上方新增的任務會儲存為未分類，並依篩選隱藏。',

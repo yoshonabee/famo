@@ -18,6 +18,7 @@ func Run(cfg Config) error {
 	var backend *Backend
 	language := &DisplayLanguage{}
 	agentTools := &AgentTools{language: language}
+	syncSettings := &SyncSettings{path: cfg.syncConfigPath(), dbPath: cfg.DBPath}
 	menuBar := &MenuBar{refresh: make(chan struct{}, 1)}
 	driveBackup := &DriveBackup{dbPath: cfg.DBPath, client: googleDriveClient()}
 	assets := application.BundledAssetFileServer(web.Assets())
@@ -39,8 +40,10 @@ func Run(cfg Config) error {
 			application.NewService(&ThemeFiles{language: language}),
 			application.NewService(menuBar),
 			application.NewService(agentTools),
+			application.NewService(syncSettings),
 			application.NewService(language),
 			application.NewService(driveBackup),
+			application.NewService(&LoginItem{}),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "io.github.yoshonabee.famo",
@@ -54,12 +57,16 @@ func Run(cfg Config) error {
 	})
 	// Single-instance handling happens before opening the database or API port.
 	var err error
+	cfg.onSyncTasksChanged = func() { app.Event.Emit("famo:tasks-changed") }
+	cfg.onSyncStatusChanged = func() { app.Event.Emit("famo:sync-status-changed") }
 	backend, err = Start(cfg, web.Assets())
 	if err != nil {
 		app.Dialog.Error().SetTitle("無法開啟 Famo").SetMessage(err.Error()).Show()
 		return err
 	}
 	agentTools.backend = backend
+	syncSettings.store = backend.store
+	syncSettings.backend = backend
 	defer backend.Close()
 	menu := app.NewMenu()
 	appMenu := menu.AddSubmenu("Famo")
@@ -98,7 +105,6 @@ func Run(cfg Config) error {
 	addShortcut(editMenu, "搜尋任務…", "Search Tasks…", "f", "search")
 	addShortcut(editMenu, "搜尋所有任務…", "Search All Tasks…", "Shift+f", "global-search")
 	viewMenu := language.addSubmenu(menu, "顯示", "View")
-	addShortcut(viewMenu, "展開或收合側邊欄", "Toggle Sidebar", "d", "sidebar")
 	addShortcut(viewMenu, "返回今日", "Go to Today", "k", "today")
 	menu.AddRole(application.WindowMenu)
 	app.Menu.Set(menu)
@@ -108,7 +114,16 @@ func Run(cfg Config) error {
 		BackgroundColour: application.NewRGB(248, 247, 244),
 		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHidden},
 		// Wails injects CSS as a JavaScript string literal on macOS.
-		CSS: ":root { --window-titlebar-height: 30px; --window-controls-width: 78px; }",
+		CSS: ":root { --window-titlebar-height: 30px; }",
+	})
+	if backend.stopSync != nil {
+		app.Event.On("famo:sync-activity", func(*application.CustomEvent) { backend.syncActivity.Interacted() })
+	}
+	mainWindow.OnWindowEvent(events.Mac.WindowDidBecomeKey, func(*application.WindowEvent) {
+		mainWindow.EmitEvent("famo:login-item-refresh")
+		if backend.stopSync != nil {
+			backend.syncActivity.RequestRefresh()
+		}
 	})
 	mainWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()

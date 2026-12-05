@@ -14,6 +14,24 @@ export async function initializeDesktop(onTasksChanged: () => void) {
   }
   const { Browser, Events } = await import('@wailsio/runtime')
   Events.On(tasksChangedEvent, onTasksChanged)
+  let lastActivity = -Infinity
+  const trackActivity = (event: Event) => {
+    const now = performance.now()
+    if (!event.isTrusted || now - lastActivity < 1000) return
+    lastActivity = now
+    void Events.Emit('famo:sync-activity').catch((error: unknown) =>
+      console.error('無法通知桌面同步活動', error),
+    )
+  }
+  for (const event of ['pointerdown', 'keydown', 'wheel']) {
+    document.addEventListener(event, trackActivity, {
+      capture: true,
+      passive: true,
+    })
+  }
+  Events.On(loginItemRefreshEvent, () => {
+    window.dispatchEvent(new Event(loginItemRefreshEvent))
+  })
   Events.On(openSettingsEvent, () => {
     window.dispatchEvent(new Event(openSettingsEvent))
   })
@@ -39,6 +57,7 @@ export async function initializeDesktop(onTasksChanged: () => void) {
     true,
   )
 }
+export const loginItemRefreshEvent = 'famo:login-item-refresh'
 export const openSettingsEvent = 'famo:open-settings'
 export const openBoardEvent = 'famo:open-board'
 export const shortcutEvent = 'famo:shortcut'
@@ -118,6 +137,30 @@ export type AgentToolsState = {
 
 export const isDesktop = () => window.location.protocol === 'wails:'
 
+export type SyncConfiguration = {
+  url: string
+  account: string
+  interval_seconds?: number
+}
+
+export type SyncSettingsState = {
+  path: string
+  config: SyncConfiguration | null
+  default_interval_seconds: number
+}
+
+export async function readSyncSettings() {
+  const { Call } = await import('@wailsio/runtime')
+  return (await Call.ByName(
+    'famo/internal/desktop.SyncSettings.Status',
+  )) as SyncSettingsState
+}
+
+export async function saveSyncSettings(config: SyncConfiguration) {
+  const { Call } = await import('@wailsio/runtime')
+  await Call.ByName('famo/internal/desktop.SyncSettings.Save', config)
+}
+
 export function setDesktopLanguage(locale: 'zh-TW' | 'en') {
   if (!isDesktop()) return
   desktopLanguageUpdate = desktopLanguageUpdate
@@ -158,4 +201,23 @@ export async function copyText(text: string) {
   } else {
     await navigator.clipboard.writeText(text)
   }
+}
+
+export type LoginItemStatus = 'off' | 'on' | 'requiresApproval' | 'unavailable'
+
+export async function readLoginItemStatus() {
+  const { Call } = await import('@wailsio/runtime')
+  return (await Call.ByName(
+    'famo/internal/desktop.LoginItem.Status',
+  )) as LoginItemStatus
+}
+
+export async function setLoginItemEnabled(enabled: boolean) {
+  const { Call } = await import('@wailsio/runtime')
+  await Call.ByName('famo/internal/desktop.LoginItem.SetEnabled', enabled)
+}
+
+export async function openLoginItemSettings() {
+  const { Call } = await import('@wailsio/runtime')
+  await Call.ByName('famo/internal/desktop.LoginItem.OpenSettings')
 }

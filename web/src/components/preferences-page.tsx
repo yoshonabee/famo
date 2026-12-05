@@ -1,36 +1,42 @@
 import { Bot, Palette, Settings2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AgentPreferences } from '@/components/agent-preferences'
 import { AppearancePreferences } from '@/components/appearance-preferences'
 import { DataCleanupPreferences } from '@/components/data-cleanup-preferences'
 import { DriveBackupPreferences } from '@/components/drive-backup-preferences'
-import { isDesktop } from '@/lib/desktop'
+import { LoginItemPreferences } from '@/components/login-item-preferences'
+import { SyncPreferences } from '@/components/sync-preferences'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { isDesktop } from '@/lib/desktop'
+import { isCloudWeb } from '@/lib/environment'
 import { type ThemeController } from '@/lib/theme'
-import { languages, useLanguage, type Locale } from '@/lib/i18n'
+import { languages, useLanguage, type LanguagePreference } from '@/lib/i18n'
 import { footerNavigation, type FooterNavItem } from '@/lib/sidebar-preferences'
 
 type Section = 'general' | 'appearance' | 'agent'
 
 export function PreferencesPage({
+  open,
   appearance,
-  active,
   showToday,
   footerItems,
   onShowTodayChange,
   onFooterChange,
 }: {
-  active: boolean
+  open: boolean
   appearance: ThemeController
   showToday: boolean
   footerItems: FooterNavItem[]
   onShowTodayChange: (show: boolean) => void
   onFooterChange: (id: FooterNavItem, move: boolean) => void
 }) {
-  const { t, locale, setLocale, storageFailed } = useLanguage()
-  const [activeSection, setActiveSection] = useState<Section>('appearance')
+  const { t, preference, setPreference, storageFailed } = useLanguage()
+  const [activeSection, setActiveSection] = useState<Section>('general')
   const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!open) setActiveSection('general')
+  }, [open])
   const sections = [
     {
       id: 'general',
@@ -44,9 +50,12 @@ export function PreferencesPage({
               <label className="field">
                 <span>{t('displayLanguage')}</span>
                 <select
-                  value={locale}
-                  onChange={(event) => setLocale(event.target.value as Locale)}
+                  value={preference}
+                  onChange={(event) =>
+                    setPreference(event.target.value as LanguagePreference)
+                  }
                 >
+                  <option value="system">{t('followSystem')}</option>
                   {languages.map(({ code, label }) => (
                     <option key={code} lang={code} value={code}>
                       {label}
@@ -59,6 +68,9 @@ export function PreferencesPage({
               )}
             </div>
           </section>
+          {isDesktop() && open && activeSection === 'general' && (
+            <LoginItemPreferences />
+          )}
           <section aria-labelledby="preferences-sidebar-heading">
             <h3 id="preferences-sidebar-heading">{t('sidebar')}</h3>
             <div className="preferences-card">
@@ -89,14 +101,17 @@ export function PreferencesPage({
               ))}
             </div>
           </section>
-          <section aria-labelledby="preferences-local-data-heading">
-            <h3 id="preferences-local-data-heading">{t('localData')}</h3>
-            <DataCleanupPreferences />
-          </section>
+          {isDesktop() && <SyncPreferences />}
           {isDesktop() && (
             <DriveBackupPreferences
-              active={active && activeSection === 'general'}
+              active={open && activeSection === 'general'}
             />
+          )}
+          {!isCloudWeb && (
+            <section aria-labelledby="preferences-local-data-heading">
+              <h3 id="preferences-local-data-heading">{t('localData')}</h3>
+              <DataCleanupPreferences />
+            </section>
           )}
         </div>
       ),
@@ -114,6 +129,9 @@ export function PreferencesPage({
       content: <AgentPreferences />,
     },
   ] as const
+  const availableSections = sections.filter(
+    ({ id }) => !isCloudWeb || id !== 'agent',
+  )
 
   return (
     <div className="preferences-page">
@@ -122,7 +140,7 @@ export function PreferencesPage({
       </h1>
       <div className="preferences-layout">
         <nav className="preferences-nav" aria-label={t('settingsCategories')}>
-          {sections.map(({ id, icon: Icon, label }) => (
+          {availableSections.map(({ id, icon: Icon, label }) => (
             <Button
               key={id}
               variant="ghost"
@@ -141,7 +159,7 @@ export function PreferencesPage({
           ))}
         </nav>
         <div className="preferences-panels">
-          {sections.map(({ id, label, content }) => (
+          {availableSections.map(({ id, label, content }) => (
             <section
               key={id}
               className="preferences-panel"

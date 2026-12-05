@@ -9,9 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
+	"famo/internal/syncclient"
 	"famo/internal/tasks"
 )
 
@@ -23,6 +26,9 @@ func TestNativeWindowAndAgentSharePersistentStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { b.Close() })
+	if status, err := b.syncDetails(t.Context()); err != nil || status.Status != syncclient.StatusDisabled {
+		t.Fatalf("sync status without configuration = %q, %v", status.Status, err)
+	}
 	call := func(method, path, body, contentType string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, "wails://localhost"+path, strings.NewReader(body))
@@ -152,4 +158,198 @@ func TestFailedDatabaseOpenReleasesAPIPort(t *testing.T) {
 		t.Fatalf("failed startup leaked the listener: %v", err)
 	}
 	listener.Close()
+}
+
+func TestInvalidDefaultSyncConfigKeepsLocalDesktopAvailable(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "famo-sync.json")
+	if err := os.WriteFile(configPath, []byte("invalid config"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dbPath := filepath.Join(dir, "famo.db")
+	assets := fstest.MapFS{"index.html": {Data: []byte("<html>Famo</html>")}}
+	backend, err := Start(Config{DBPath: dbPath, UseDefaultSyncConfig: true}, assets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	w := httptest.NewRecorder()
+	backend.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "wails://localhost/", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("local desktop returned %d", w.Code)
+	}
+	status, err := backend.store.SyncStatus(t.Context())
+	if err != nil || status.URL != "" {
+		t.Fatalf("invalid config tied the database to sync: %+v, %v", status, err)
+	}
+	if status, err := backend.syncDetails(t.Context()); err != nil || status.Status != syncclient.StatusError {
+		t.Fatalf("sync status with invalid configuration = %q, %v", status.Status, err)
+	}
+	if err := backend.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Start(Config{DBPath: dbPath, SyncConfigPath: configPath}, assets); err == nil {
+		t.Fatal("explicit invalid sync configuration should fail")
+	}
+}
+
+func TestSyncWakesAfterDesktopAndAgentWrites(t *testing.T) {
+	const token = "test-loopback-token"
+	t.Setenv("FAMO_SYNC_LOCAL_TOKEN", token)
+	pulls := make(chan struct{}, 4)
+	pushes := make(chan string, 4)
+	syncStatusChanged := make(chan struct{}, 1)
+	var rejectPull atomic.Bool
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("X-Famo-Sync-Account", "personal")
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/sync/pull":
+			if rejectPull.Load() {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			io.WriteString(w, `{"changes":[],"cursor":0,"has_more":false}`)
+			pulls <- struct{}{}
+		case "/api/sync/push":
+			var op tasks.SyncOperation
+			if err := json.NewDecoder(r.Body).Decode(&op); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if op.Task.Title == "Conflicting write" {
+				w.WriteHeader(http.StatusConflict)
+				io.WriteString(w, `{"current":null}`)
+			} else {
+				json.NewEncoder(w).Encode(map[string]any{
+					"change": tasks.SyncChange{Sequence: 1, Task: op.Task},
+				})
+			}
+			pushes <- op.Task.Title
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer worker.Close()
+
+	dir := t.TempDir()
+	config := filepath.Join(dir, "famo-sync.json")
+	raw, err := json.Marshal(map[string]any{
+		"url": worker.URL, "account": "personal", "interval_seconds": 3600,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	backend, err := Start(Config{
+		DBPath: filepath.Join(dir, "famo.db"), APIAddr: DefaultAPIAddr, SyncConfigPath: config,
+		onSyncStatusChanged: func() {
+			select {
+			case syncStatusChanged <- struct{}{}:
+			default:
+			}
+		},
+	}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+
+	settings := &SyncSettings{backend: backend}
+	waitForStatus := func(want syncclient.Status) SyncRuntimeDetails {
+		t.Helper()
+		timeout := time.After(5 * time.Second)
+		for {
+			details, err := settings.RuntimeDetails(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if details.Status == want {
+				return details
+			}
+			select {
+			case <-syncStatusChanged:
+			case <-timeout:
+				t.Fatalf("sync status = %q, want %q", details.Status, want)
+				return SyncRuntimeDetails{}
+			}
+		}
+	}
+	waitForPull := func() {
+		t.Helper()
+		select {
+		case <-pulls:
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for sync")
+		}
+	}
+	expectPush := func(want string) {
+		t.Helper()
+		select {
+		case got := <-pushes:
+			if got != want {
+				t.Fatalf("pushed %q, want %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("local write did not trigger sync")
+		}
+		waitForPull()
+	}
+	waitForPull()
+	firstSync := waitForStatus(syncclient.StatusSynced)
+	if firstSync.LastSuccessfulAt == nil || firstSync.UnsyncedCount != 0 {
+		t.Fatalf("first successful sync details = %+v", firstSync)
+	}
+
+	request := httptest.NewRequest(http.MethodPost, "wails://localhost/api/tasks", strings.NewReader(`{"title":"Desktop write"}`))
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	backend.Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusCreated {
+		t.Fatalf("embedded task create returned %d: %s", recorder.Code, recorder.Body)
+	}
+	expectPush("Desktop write")
+	waitForStatus(syncclient.StatusSynced)
+
+	response, err := http.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Agent write"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("Agent task create returned %d", response.StatusCode)
+	}
+	expectPush("Agent write")
+	latest := waitForStatus(syncclient.StatusSynced)
+	if latest.LastSuccessfulAt == nil || latest.LastSuccessfulAt.Before(*firstSync.LastSuccessfulAt) || latest.UnsyncedCount != 0 {
+		t.Fatalf("latest successful sync details = %+v", latest)
+	}
+
+	rejectPull.Store(true)
+	settings.RequestSync()
+	failed := waitForStatus(syncclient.StatusError)
+	if failed.LastSuccessfulAt == nil || !failed.LastSuccessfulAt.Equal(*latest.LastSuccessfulAt) {
+		t.Fatalf("failed sync changed the last successful time: %+v", failed)
+	}
+
+	rejectPull.Store(false)
+	response, err = http.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Conflicting write"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusCreated {
+		t.Fatalf("Agent task create returned %d", response.StatusCode)
+	}
+	expectPush("Conflicting write")
+	conflict := waitForStatus(syncclient.StatusConflict)
+	if conflict.UnsyncedCount != 1 || conflict.LastSuccessfulAt == nil || !conflict.LastSuccessfulAt.Equal(*latest.LastSuccessfulAt) {
+		t.Fatalf("conflicting sync details = %+v", conflict)
+	}
 }

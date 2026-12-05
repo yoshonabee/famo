@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { driveBackupCall } from '@/lib/desktop'
+import { useLanguage } from '@/lib/i18n'
 
 type BackupResult = { name: string; url: string }
 
 export function DriveBackupPreferences({ active }: { active: boolean }) {
+  const { t } = useLanguage()
   const queryClient = useQueryClient()
   const pending = useRef<AbortController | null>(null)
   const connection = useQuery({
@@ -37,78 +39,76 @@ export function DriveBackupPreferences({ active }: { active: boolean }) {
   const connected = connection.data === true
   const busy = operation.isPending
   return (
-    <section
-      className="preferences-card backup-preferences"
-      aria-labelledby="drive-backup-heading"
-    >
-      <h3 id="drive-backup-heading">Google Drive 備份</h3>
-      <p className="preferences-description">
-        將包含任務與本機資料庫設定的快照存到「我的雲端硬碟」。
-      </p>
-      {!connected && (
-        <p className="preferences-description">
-          首次使用請在 Google Cloud 啟用 Drive API，並下載「桌面應用程式」OAuth
-          用戶端 JSON。{' '}
-          <a href="https://developers.google.com/identity/protocols/oauth2/native-app#creatingcred">
-            查看 Google 設定說明
-          </a>
-        </p>
-      )}
-      <div className="backup-actions">
-        {connected && (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => operation.mutate('Backup')}
-          >
-            立即備份
-          </Button>
+    <section aria-labelledby="drive-backup-heading">
+      <h3 id="drive-backup-heading">{t('driveBackup')}</h3>
+      <div className="preferences-card backup-preferences">
+        <p className="preferences-description">{t('driveBackupDescription')}</p>
+        {!connected && (
+          <p className="preferences-description">
+            {t('driveBackupSetup')}{' '}
+            <a href="https://developers.google.com/identity/protocols/oauth2/native-app#creatingcred">
+              {t('driveBackupSetupLink')}
+            </a>
+          </p>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy || connection.isPending}
-          onClick={() => operation.mutate('Connect')}
-        >
-          {connected ? '重新授權' : '選擇 OAuth 用戶端 JSON'}
-        </Button>
-        {(connected || connection.isError) && (
+        <div className="backup-actions">
+          {connected && (
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => operation.mutate('Backup')}
+            >
+              {t('driveBackupNow')}
+            </Button>
+          )}
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
-            disabled={busy}
-            onClick={() => operation.mutate('Disconnect')}
+            disabled={busy || connection.isPending}
+            onClick={() => operation.mutate('Connect')}
           >
-            移除本機授權
+            {connected
+              ? t('driveBackupReauthorize')
+              : t('driveBackupChooseClient')}
           </Button>
+          {(connected || connection.isError) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => operation.mutate('Disconnect')}
+            >
+              {t('driveBackupDisconnect')}
+            </Button>
+          )}
+          {busy && operation.variables !== 'Disconnect' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => pending.current?.abort()}
+            >
+              {t('cancel')}
+            </Button>
+          )}
+        </div>
+        {busy && operation.variables === 'Connect' && (
+          <p role="status">{t('driveBackupAuthorizing')}</p>
         )}
-        {busy && operation.variables !== 'Disconnect' && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => pending.current?.abort()}
-          >
-            取消
-          </Button>
+        {busy && operation.variables === 'Backup' && (
+          <p role="status">{t('driveBackupUploading')}</p>
+        )}
+        {operation.data && (
+          <p role="status">
+            {t('driveBackupDone')}{' '}
+            <a href={operation.data.url}>{operation.data.name}</a>
+          </p>
+        )}
+        {(operation.isError || connection.isError) && (
+          <p role="alert" className="inline-edit-error">
+            {operation.error?.message ?? connection.error?.message}
+          </p>
         )}
       </div>
-      {busy && operation.variables === 'Connect' && (
-        <p role="status">選擇檔案後，請在瀏覽器完成 Google 授權。</p>
-      )}
-      {busy && operation.variables === 'Backup' && (
-        <p role="status">正在建立並上傳 SQLite 備份…</p>
-      )}
-      {operation.data && (
-        <p role="status">
-          已備份至 Google Drive。{' '}
-          <a href={operation.data.url}>{operation.data.name}</a>
-        </p>
-      )}
-      {(operation.isError || connection.isError) && (
-        <p role="alert" className="inline-edit-error">
-          {operation.error?.message ?? connection.error?.message}
-        </p>
-      )}
     </section>
   )
 }
