@@ -75,6 +75,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 				}
 				write(w, 200, saved)
 			})
+			syncConflictRoutes(r, store)
 		}
 		projectRoutes(r, store, settingsEditable)
 		boardRoutes(r, store)
@@ -191,7 +192,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 	r.Group(api)
 	r.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/tasks/") ||
-			strings.HasPrefix(r.URL.Path, "/projects/") || strings.HasPrefix(r.URL.Path, "/boards/") {
+			strings.HasPrefix(r.URL.Path, "/projects/") || strings.HasPrefix(r.URL.Path, "/boards/") || strings.HasPrefix(r.URL.Path, "/sync/") {
 			write(w, 404, map[string]string{"error": "找不到 API"})
 			return
 		}

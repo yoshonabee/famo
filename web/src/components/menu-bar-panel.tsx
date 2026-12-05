@@ -250,7 +250,7 @@ export function MenuBarPanel() {
         )}
       </div>
       <footer className="menu-bar-version flex items-center justify-end gap-2">
-        <SyncStatusIndicator />
+        <SyncStatusIndicator menuBar />
         <span>famo {import.meta.env.FAMO_VERSION}</span>
       </footer>
     </div>

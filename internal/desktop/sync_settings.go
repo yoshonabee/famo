@@ -35,6 +35,7 @@ type SyncRuntimeDetails struct {
 	Status           syncclient.Status `json:"status"`
 	LastSuccessfulAt *time.Time        `json:"last_successful_at"`
 	UnsyncedCount    int               `json:"unsynced_count"`
+	ConflictCount    int               `json:"conflict_count"`
 }
 
 func (s *SyncSettings) RuntimeDetails(ctx context.Context) (SyncRuntimeDetails, error) {
