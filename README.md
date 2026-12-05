@@ -115,7 +115,7 @@ macOS 桌面版可在「設定 → 一般 → 啟動」勾選「登入 Mac 時�
 
 ## 執行
 
-需要 Go 1.26.5 以上、Node.js 24 LTS 以上與 npm。
+需要 Go 1.26.11 以上、Node.js 24 LTS 以上與 npm。
 
 ```sh
 make build
