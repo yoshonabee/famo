@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"io"
 	"net/http"
 
 	"famo/internal/importer"
@@ -25,7 +27,7 @@ func importRoutes(r chi.Router, store *tasks.Store) {
 		return func(w http.ResponseWriter, r *http.Request) {
 			var in request
 			// JSON escaping can expand file contents, so allow more than the per-file cap.
-			if !decodeLimit(w, r, &in, importer.MaxFiles*importer.MaxFileBytes*2) {
+			if !decodeLarge(w, r, &in, importer.MaxFiles*importer.MaxFileBytes*2) {
 				return
 			}
 			if in.Source != "todoist-csv" {
@@ -47,4 +49,20 @@ func importRoutes(r chi.Router, store *tasks.Store) {
 	}
 	r.Post("/import/preview", run(false))
 	r.Post("/import/commit", run(true))
+}
+
+// decodeLarge is decode with a caller-chosen body limit, for requests that carry files.
+func decodeLarge(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		write(w, 400, map[string]string{"error": "無效的 JSON：" + err.Error()})
+		return false
+	}
+	if err := dec.Decode(new(any)); err != io.EOF {
+		write(w, 400, map[string]string{"error": "請只提供一個 JSON 物件"})
+		return false
+	}
+	return true
 }

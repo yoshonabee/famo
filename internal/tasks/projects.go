@@ -100,20 +100,11 @@ func (s *Store) ReorderProjects(ctx context.Context, ids []string) error {
 	return tx.Commit()
 }
 
-func validateProjectName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > MaxProjectNameRunes || strings.ContainsAny(name, "\x00\r\n") {
-		return "", fmt.Errorf("%w：Project 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
-	}
-	return name, nil
-}
-
 func validateProjectInput(in ProjectInput) (ProjectInput, error) {
-	name, err := validateProjectName(in.Name)
-	if err != nil {
-		return ProjectInput{}, err
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 || strings.ContainsAny(in.Name, "\x00\r\n") {
+		return ProjectInput{}, fmt.Errorf("%w：Project 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
 	}
-	in.Name = name
 	if in.Color != nil {
 		color := strings.ToUpper(strings.TrimSpace(*in.Color))
 		if !projectColorPattern.MatchString(color) {

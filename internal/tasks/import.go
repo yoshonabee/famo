@@ -86,7 +86,7 @@ func (s *Store) ImportTasks(ctx context.Context, groups []ImportGroup, dryRun bo
 				return nil, err
 			}
 		} else {
-			name, err := validateProjectName(group.ProjectName)
+			name, err := importProjectName(group.ProjectName)
 			if err != nil {
 				return nil, err
 			}
@@ -150,4 +150,12 @@ func (s *Store) ImportTasks(ctx context.Context, groups []ImportGroup, dryRun bo
 		return nil, err
 	}
 	return results, nil
+}
+
+func importProjectName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > MaxProjectNameRunes || strings.ContainsAny(name, "\x00\r\n") {
+		return "", fmt.Errorf("%w：Project 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
+	}
+	return name, nil
 }
