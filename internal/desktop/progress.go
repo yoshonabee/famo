@@ -24,7 +24,7 @@ func (p TodayProgress) Label() string {
 func (b *Backend) todayProgress(ctx context.Context, now time.Time, boardID string) (TodayProgress, error) {
 	var board *tasks.Board
 	if boardID != "" {
-		boards, err := b.store.ListBoards(ctx)
+		boards, err := b.store.Load().ListBoards(ctx)
 		if err != nil {
 			return TodayProgress{}, err
 		}
@@ -35,7 +35,7 @@ func (b *Backend) todayProgress(ctx context.Context, now time.Time, boardID stri
 			}
 		}
 	}
-	items, err := b.store.List(ctx)
+	items, err := b.store.Load().List(ctx)
 	if err != nil {
 		return TodayProgress{}, err
 	}

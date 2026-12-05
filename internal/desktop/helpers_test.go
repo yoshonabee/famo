@@ -18,7 +18,7 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // agentToken creates an Agent API token with the default pairing scopes.
 func agentToken(t *testing.T, b *Backend) string {
 	t.Helper()
-	_, secret, err := b.store.CreateAPIToken(t.Context(), tasks.TokenKindAgent, "Test agent", tasks.DefaultAgentScopes)
+	_, secret, err := b.store.Load().CreateAPIToken(t.Context(), tasks.TokenKindAgent, "Test agent", tasks.DefaultAgentScopes)
 	if err != nil {
 		t.Fatal(err)
 	}

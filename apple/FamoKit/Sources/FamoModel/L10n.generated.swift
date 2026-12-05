@@ -150,6 +150,30 @@ public enum L10n {
   public static var `driveBackupSetup`: String { tr("driveBackupSetup", "To get started, enable the Drive API in Google Cloud and download a Desktop app OAuth client JSON.") }
   public static var `driveBackupSetupLink`: String { tr("driveBackupSetupLink", "View Google setup instructions") }
   public static var `driveBackupUploading`: String { tr("driveBackupUploading", "Creating and uploading the SQLite backup…") }
+  public static var `driveRestore`: String { tr("driveRestore", "Restore…") }
+  public static var `driveRestoreBack`: String { tr("driveRestoreBack", "Back") }
+  public static var `driveRestoreConfirm`: String { tr("driveRestoreConfirm", "Restore this backup") }
+  public static var `driveRestoreConfirmBody`: String { tr("driveRestoreConfirmBody", "Your current data will be replaced by this backup. Tasks, Projects, Boards and settings added or changed after the backup will no longer be in Famo.") }
+  public static func `driveRestoreConfirmTitle`(_ p1: Any) -> String { tr("driveRestoreConfirmTitle", "Restore the backup from %1$@?", p1) }
+  public static var `driveRestoreDescription`: String { tr("driveRestoreDescription", "Choose a backup Famo uploaded to My Drive earlier.") }
+  public static func `driveRestoreDone`(_ p1: Any) -> String { tr("driveRestoreDone", "Restored the backup from %1$@.", p1) }
+  public static var `driveRestoreEmpty`: String { tr("driveRestoreEmpty", "No backups made by Famo were found. Use Back up now first.") }
+  public static var `driveRestoreErrorInvalid`: String { tr("driveRestoreErrorInvalid", "This is not a valid Famo backup, or the file is damaged. Your current data was not changed.") }
+  public static var `driveRestoreErrorSafetyCopy`: String { tr("driveRestoreErrorSafetyCopy", "Could not save a safety copy of your current data, so the restore was cancelled. Your current data was not changed.") }
+  public static var `driveRestoreErrorSyncMismatch`: String { tr("driveRestoreErrorSyncMismatch", "This backup is tied to a different sync address or account than your current sync settings. Remove or change sync in Settings, then restore. Your current data was not changed.") }
+  public static func `driveRestoreErrorTooNew`(_ p1: Any, _ p2: Any) -> String { tr("driveRestoreErrorTooNew", "This backup was made by a newer version of Famo (database version %1$@; this version supports up to %2$@). Update Famo, then restore. Your current data was not changed.", p1, p2) }
+  public static func `driveRestoreItem`(_ p1: Any) -> String { tr("driveRestoreItem", "Restore the backup from %1$@", p1) }
+  public static var `driveRestoreListLabel`: String { tr("driveRestoreListLabel", "Google Drive backups") }
+  public static var `driveRestoreLoading`: String { tr("driveRestoreLoading", "Loading backups…") }
+  public static var `driveRestoreRetry`: String { tr("driveRestoreRetry", "Reload list") }
+  public static var `driveRestoreSafetyCopy`: String { tr("driveRestoreSafetyCopy", "Before restoring, Famo saves a safety copy of your current data next to the database, with a timestamp in its name.") }
+  public static func `driveRestoreSafetyCopySaved`(_ p1: Any) -> String { tr("driveRestoreSafetyCopySaved", "Safety copy: %1$@", p1) }
+  public static var `driveRestoreSyncBody`: String { tr("driveRestoreSyncBody", "This backup is older than your current data, so the next sync may find conflicts. Famo does not reset the sync position: the one stored in the backup is kept as is, newer changes from other devices are downloaded again, and tasks that differ appear as sync conflicts where you choose to keep the local or the remote version in Famo. Changes on this Mac that were not synced yet are not uploaded; they stay only in the safety copy.") }
+  public static var `driveRestoreSyncTitle`: String { tr("driveRestoreSyncTitle", "Sync is on") }
+  public static var `driveRestoreTitle`: String { tr("driveRestoreTitle", "Restore from Google Drive") }
+  public static var `driveRestoreUnknownVersion`: String { tr("driveRestoreUnknownVersion", "Version unknown") }
+  public static func `driveRestoreVersion`(_ p1: Any) -> String { tr("driveRestoreVersion", "Famo %1$@", p1) }
+  public static var `driveRestoreWorking`: String { tr("driveRestoreWorking", "Downloading, checking and restoring the backup. Please keep Famo open.") }
   public static var `duplicateThemeName`: String { tr("duplicateThemeName", "That theme name is already in use. Choose a different name.") }
   public static var `earlierTaskList`: String { tr("earlierTaskList", "Earlier incomplete tasks") }
   public static func `earlierTasksCount`(_ p1: Any) -> String { tr("earlierTasksCount", "Earlier incomplete (%1$@)", p1) }

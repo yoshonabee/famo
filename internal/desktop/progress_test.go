@@ -28,7 +28,7 @@ func TestTodayProgressFollowsScheduledLocalDateAndEdits(t *testing.T) {
 	check(now, 0, 0)
 	create := func(date string) tasks.Task {
 		t.Helper()
-		task, err := b.store.Create(ctx, tasks.CreateInput{Title: "task", ScheduledDate: date})
+		task, err := b.store.Load().Create(ctx, tasks.CreateInput{Title: "task", ScheduledDate: date})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestTodayProgressFollowsScheduledLocalDateAndEdits(t *testing.T) {
 	act := func(task tasks.Task, action tasks.Action) tasks.Task {
 		t.Helper()
 		action.Version = task.Version
-		updated, err := b.store.Act(ctx, task.ID, action)
+		updated, err := b.store.Load().Act(ctx, task.ID, action)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,7 +61,7 @@ func TestTodayProgressFollowsScheduledLocalDateAndEdits(t *testing.T) {
 	act(first, tasks.Action{Op: "update", ScheduledDate: &tomorrow})
 	check(now, 0, 1)
 	check(now.AddDate(0, 0, 1), 1, 2)
-	if err := b.store.Close(); err != nil {
+	if err := b.store.Load().Close(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.todayProgress(ctx, now, ""); err == nil {
@@ -79,7 +79,7 @@ func TestTodayProgressFollowsBoardProjectsAndDeletion(t *testing.T) {
 	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.Local)
 	createProject := func(name string) string {
 		t.Helper()
-		project, err := b.store.CreateProject(ctx, tasks.ProjectInput{Name: name})
+		project, err := b.store.Load().CreateProject(ctx, tasks.ProjectInput{Name: name})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -87,23 +87,23 @@ func TestTodayProgressFollowsBoardProjectsAndDeletion(t *testing.T) {
 	}
 	work := createProject("工作")
 	home := createProject("生活")
-	workBoard, err := b.store.CreateBoard(ctx, tasks.BoardInput{Name: "工作", ProjectIDs: []string{work}})
+	workBoard, err := b.store.Load().CreateBoard(ctx, tasks.BoardInput{Name: "工作", ProjectIDs: []string{work}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	emptyBoard, err := b.store.CreateBoard(ctx, tasks.BoardInput{Name: "空白"})
+	emptyBoard, err := b.store.Load().CreateBoard(ctx, tasks.BoardInput{Name: "空白"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, projectID := range []string{work, home, ""} {
-		task, err := b.store.Create(ctx, tasks.CreateInput{
+		task, err := b.store.Load().Create(ctx, tasks.CreateInput{
 			Title: "task", ScheduledDate: "2026-11-20", ProjectID: projectID,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if projectID == work {
-			if _, err := b.store.Act(ctx, task.ID, tasks.Action{Op: "complete_task", Version: task.Version}); err != nil {
+			if _, err := b.store.Load().Act(ctx, task.ID, tasks.Action{Op: "complete_task", Version: task.Version}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -118,12 +118,12 @@ func TestTodayProgressFollowsBoardProjectsAndDeletion(t *testing.T) {
 	check("", "", "1/3")
 	check(workBoard.ID, "工作", "1/1")
 	check(emptyBoard.ID, "空白", "0/0")
-	updated, err := b.store.UpdateBoard(ctx, workBoard.ID, tasks.BoardInput{Name: "生活", ProjectIDs: []string{home}}, workBoard.Version)
+	updated, err := b.store.Load().UpdateBoard(ctx, workBoard.ID, tasks.BoardInput{Name: "生活", ProjectIDs: []string{home}}, workBoard.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
 	check(workBoard.ID, "生活", "0/1")
-	if err := b.store.DeleteBoard(ctx, updated.ID, updated.Version); err != nil {
+	if err := b.store.Load().DeleteBoard(ctx, updated.ID, updated.Version); err != nil {
 		t.Fatal(err)
 	}
 	check(workBoard.ID, "", "1/3")
