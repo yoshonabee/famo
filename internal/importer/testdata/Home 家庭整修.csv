@@ -1,0 +1,16 @@
+TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG
+meta,view_style=list,,,,,,,,,,,,
+task,Plan the kitchen budget,"Compare three quotes.
+Keep the total under the agreed limit.",1,1,Sam (1000001),,2026-12-24,en,Asia/Taipei,,None,,
+note,"Quote A is the cheapest, but has no warranty.",,,,,,,,,,,,
+note,"Ask about [warranty terms](https://example.com/warranty) before deciding.",,,,,,,,,,,,
+task,Collect quotes,,2,2,Sam (1000001),,2026-12-20 14:30,en,Asia/Taipei,45,minute,,
+task,Email the contractor,,4,3,Sam (1000001),,,,,,None,,
+task,[Read the permit guide](https://example.com/permits),,3,1,Sam (1000001),,Dec 30 2026,en,,,None,2027-01-15,en
+
+section,Shopping 採購,,,,,,,,,,,,
+task,買油漆 (white paint),需要 5 公升,4,1,Sam (1000001),,2026/12/28,zh_TW,,,None,,
+task,Water the plants,,4,1,Sam (1000001),,every other day at 8am,en,Asia/Taipei,,None,,
+task,Water the plants,Second task with the same title,4,1,Sam (1000001),,,,,,None,,
+section,Later,,,,,,,,,,,,
+task,Call the plumber,,1,1,Sam (1000001),Alex (1000002),next Friday,en,,,None,,

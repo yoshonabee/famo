@@ -4,9 +4,11 @@ import { AgentPreferences } from '@/components/agent-preferences'
 import { AppearancePreferences } from '@/components/appearance-preferences'
 import { DataCleanupPreferences } from '@/components/data-cleanup-preferences'
 import { LoginItemPreferences } from '@/components/login-item-preferences'
+import { TodoistImport } from '@/components/todoist-import'
 import { SyncPreferences } from '@/components/sync-preferences'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import type { Project } from '@/lib/api'
 import { isDesktop } from '@/lib/desktop'
 import { isCloudWeb } from '@/lib/environment'
 import { type ThemeController } from '@/lib/theme'
@@ -18,6 +20,7 @@ type Section = 'general' | 'appearance' | 'agent'
 export function PreferencesPage({
   open,
   appearance,
+  projects,
   showToday,
   footerItems,
   onShowTodayChange,
@@ -25,6 +28,7 @@ export function PreferencesPage({
 }: {
   open: boolean
   appearance: ThemeController
+  projects: Project[]
   showToday: boolean
   footerItems: FooterNavItem[]
   onShowTodayChange: (show: boolean) => void
@@ -104,7 +108,10 @@ export function PreferencesPage({
           {!isCloudWeb && (
             <section aria-labelledby="preferences-local-data-heading">
               <h3 id="preferences-local-data-heading">{t('localData')}</h3>
-              <DataCleanupPreferences />
+              <div className="grid gap-3">
+                <TodoistImport projects={projects} />
+                <DataCleanupPreferences />
+              </div>
             </section>
           )}
         </div>

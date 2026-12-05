@@ -1124,6 +1124,7 @@ function App() {
             <PreferencesPage
               open={view === 'preferences'}
               appearance={theme}
+              projects={projectList}
               showToday={showToday}
               footerItems={footerItems}
               onShowTodayChange={(showToday) => sidebar.save({ showToday })}

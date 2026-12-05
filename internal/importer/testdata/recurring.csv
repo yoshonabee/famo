@@ -1,0 +1,7 @@
+TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT
+meta,view_style=list,,,,,,,,,,
+task,Pay rent,,1,1,Sam (1000001),,every month,en,Europe/Berlin,,None
+task,Review weekly goals,,2,1,Sam (1000001),,every Friday at 17:00,en,Europe/Berlin,,None
+task,每週整理信箱,,4,1,Sam (1000001),,每週一,zh_TW,Asia/Taipei,,None
+task,Renew passport,,4,1,Sam (1000001),,"Jan 5, 2027",en,Europe/Berlin,,None
+task,Dentist,,4,1,Sam (1000001),,2027-02-03T09:15:00,en,Europe/Berlin,30,minute

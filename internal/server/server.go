@@ -76,6 +76,9 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 				write(w, 200, saved)
 			})
 		}
+		if settingsEditable {
+			importRoutes(r, store)
+		}
 		projectRoutes(r, store, settingsEditable)
 		boardRoutes(r, store)
 		r.Get("/tasks", func(w http.ResponseWriter, r *http.Request) {
@@ -258,7 +261,10 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 func decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return decodeLimit(w, r, v, 1<<20)
+}
+func decodeLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
