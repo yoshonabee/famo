@@ -390,11 +390,35 @@ test('resolves task and Project conflicts in the app and uploads the result', as
   await expect(page.locator('.sidebar').getByText('Phone work 1')).toBeVisible()
 })
 
-test('resolves every conflict with one choice', async ({ page }) => {
+test('resolves every conflict with one choice after confirming', async ({
+  page,
+}) => {
   const { plan, errand } = await seedConflicts(2)
-  await page.goto(origin)
-  const dialog = await openConflicts(page, /查看 3 個同步衝突/)
-  await dialog.getByRole('button', { name: '全部採用另一台裝置的版本' }).click()
+  // The menu bar panel hands the review to the main window.
+  await page.goto(`${origin}/menu-bar.html`)
+  await page.getByRole('button', { name: '查看 3 個同步衝突' }).click()
+  await expect(page).toHaveURL(`${origin}/`)
+  const dialog = page.getByRole('dialog', { name: '同步衝突' })
+  await expect(dialog).toBeVisible()
+
+  const keepTheirs = dialog.getByRole('button', {
+    name: '全部採用另一台裝置的版本',
+  })
+  await keepTheirs.click()
+  await expect(
+    dialog.getByText('要對全部 3 個衝突採用另一台裝置的版本嗎？'),
+  ).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '取消' })).toBeFocused()
+  // Escape backs out of the confirmation without closing the dialog.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(keepTheirs).toBeFocused()
+  expect((await api<{ count: number }>('/sync/conflicts')).count).toBe(3)
+
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('button', { name: '確認' })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(dialog.getByRole('status')).toHaveText(
     '已解決所有衝突，下次同步時會上傳。',
   )
@@ -402,4 +426,104 @@ test('resolves every conflict with one choice', async ({ page }) => {
   const tasks = await api<Task[]>('/tasks')
   expect(tasks.find(({ id }) => id === plan.id)?.title).toBe('Phone plan')
   expect(tasks.some(({ id }) => id === errand.id)).toBe(false)
+})
+
+const now = '2026-12-05T08:00:00Z'
+function fixtureTask(id: string, title: string, projectId: string) {
+  return {
+    id,
+    title,
+    scheduled_date: '',
+    project_id: projectId,
+    description: '',
+    completed_at: null,
+    deleted_at: null,
+    created_at: now,
+    updated_at: now,
+    version: 2,
+    links: [],
+  }
+}
+
+test('names server-only Projects and polls only while visible', async ({
+  page,
+}) => {
+  await page.clock.install()
+  let reads = 0
+  await page.route('**/api/sync/conflicts', (route) => {
+    reads++
+    return route.fulfill({
+      json: {
+        count: 3,
+        tasks: [
+          {
+            task_id: 'a',
+            kind: 'edited',
+            local: fixtureTask('a', 'Plan trip', ''),
+            remote: fixtureTask('a', 'Plan trip', 'server-only'),
+            local_version: 2,
+            remote_version: 2,
+            fields: ['project'],
+            mergeable: true,
+          },
+          {
+            task_id: 'b',
+            kind: 'edited',
+            local: fixtureTask('b', 'Pack bags', ''),
+            remote: fixtureTask('b', 'Pack bags', 'missing'),
+            local_version: 2,
+            remote_version: 2,
+            fields: ['project'],
+            mergeable: true,
+          },
+        ],
+        collections: {
+          local: { projects: [], boards: [] },
+          remote: {
+            projects: [
+              {
+                id: 'server-only',
+                name: 'Travel',
+                color: '#3B82F6',
+                position: 0,
+              },
+            ],
+            boards: [],
+          },
+          local_token: 'token',
+          remote_version: 4,
+        },
+      },
+    })
+  })
+  await page.goto('/')
+  const indicator = page.getByRole('button', { name: '查看 3 個同步衝突' })
+  await expect(indicator).toBeVisible()
+
+  const setVisibility = (state: 'visible' | 'hidden') =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => state,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, state)
+  let before = reads
+  await page.clock.runFor(10_500)
+  await expect.poll(() => reads).toBeGreaterThan(before)
+  await setVisibility('hidden')
+  before = reads
+  await page.clock.runFor(35_000)
+  expect(reads).toBe(before)
+  await setVisibility('visible')
+  await expect.poll(() => reads).toBeGreaterThan(before)
+
+  await indicator.click()
+  const dialog = page.getByRole('dialog', { name: '同步衝突' })
+  await expect(
+    dialog.getByRole('region', { name: 'Plan trip' }).locator('tbody'),
+  ).toContainText('Travel')
+  await expect(
+    dialog.getByRole('region', { name: 'Pack bags' }).locator('tbody'),
+  ).toContainText('Project 尚未同步')
 })

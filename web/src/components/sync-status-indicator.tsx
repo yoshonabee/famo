@@ -3,7 +3,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { SyncConflictsDialog } from '@/components/sync-conflicts-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { isDesktop } from '@/lib/desktop'
+import {
+  isDesktop,
+  openSyncConflictsEvent,
+  openSyncConflictsInMainWindow,
+  syncConflictsParam,
+} from '@/lib/desktop'
 import { useLanguage } from '@/lib/i18n'
 import { syncConflictsKey, useSyncConflicts } from '@/lib/sync-conflicts'
 import { requestDesktopSync, useSyncStatus } from '@/lib/sync-status'
@@ -50,7 +55,19 @@ function LastSynced({
   return <time dateTime={timestamp}>{t('syncLastSuccessfulAt', ago)}</time>
 }
 
-export function SyncStatusIndicator() {
+// Opening the review from the address works in the browser preview of the
+// menu bar panel. Read it once so a reload does not reopen the dialog.
+const openConflictsAtStart = new URLSearchParams(window.location.search).has(
+  syncConflictsParam,
+)
+let startConflictsHandled = false
+
+export function SyncStatusIndicator({
+  menuBar = false,
+}: {
+  /** The panel hands conflict review to the main window. */
+  menuBar?: boolean
+}) {
   const { t } = useLanguage()
   const client = useQueryClient()
   const descriptionId = useId()
@@ -59,7 +76,20 @@ export function SyncStatusIndicator() {
     openedAt: number
     timestamp: string | null
   } | null>(null)
-  const [conflictsOpen, setConflictsOpen] = useState(false)
+  const [conflictsOpen, setConflictsOpen] = useState(() => {
+    if (menuBar || !openConflictsAtStart || startConflictsHandled) return false
+    startConflictsHandled = true
+    const url = new URL(window.location.href)
+    url.searchParams.delete(syncConflictsParam)
+    window.history.replaceState(window.history.state, '', url)
+    return true
+  })
+  useEffect(() => {
+    if (menuBar) return
+    const open = () => setConflictsOpen(true)
+    window.addEventListener(openSyncConflictsEvent, open)
+    return () => window.removeEventListener(openSyncConflictsEvent, open)
+  }, [menuBar])
   const details = useSyncStatus()
   const { last_successful_at, unsynced_count } = details
   // The desktop pushes status events; the local web polls for conflicts.
@@ -100,7 +130,11 @@ export function SyncStatusIndicator() {
   function refresh() {
     if (hasConflicts || status === 'conflict') {
       setPreview(null)
-      setConflictsOpen(true)
+      if (menuBar)
+        void openSyncConflictsInMainWindow().catch((error: unknown) =>
+          console.error('Could not open sync conflicts', error),
+        )
+      else setConflictsOpen(true)
       return
     }
     if (isDesktop()) {
@@ -137,7 +171,7 @@ export function SyncStatusIndicator() {
           aria-label={
             hasConflicts ? t('syncConflictsOpen', conflictCount) : t('syncNow')
           }
-          aria-haspopup={hasConflicts ? 'dialog' : undefined}
+          aria-haspopup={hasConflicts && !menuBar ? 'dialog' : undefined}
           aria-describedby={preview ? detailsId : descriptionId}
           data-sync-status={status}
           onPointerEnter={(event) => {

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Task } from './api'
 import { request } from './api'
@@ -67,16 +68,33 @@ export const syncConflictsKey = ['sync-conflicts'] as const
 
 // Conflicts are stored in the local database. The cloud web reloads the
 // latest version instead, so it never has conflicts to review here.
+// Polling runs only while the page is visible; returning to the page or
+// focusing the window checks again right away.
 export function useSyncConflicts(poll: boolean) {
-  return useQuery({
+  const query = useQuery({
     queryKey: syncConflictsKey,
     queryFn: ({ signal }) =>
       request<SyncConflicts>('/sync/conflicts', undefined, signal),
     enabled: !isCloudWeb,
     refetchInterval: poll ? 10_000 : false,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: false,
   })
+  const { refetch } = query
+  useEffect(() => {
+    if (isCloudWeb) return
+    const check = () => {
+      if (document.visibilityState === 'visible') void refetch()
+    }
+    window.addEventListener('focus', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.removeEventListener('focus', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [refetch])
+  return query
 }
 
 export function resolveTaskConflict(

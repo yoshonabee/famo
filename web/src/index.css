@@ -1260,6 +1260,10 @@ button:disabled {
   color: var(--muted-foreground);
   font-size: 13px;
 }
+.sync-conflicts-confirm {
+  color: var(--foreground);
+  font-weight: 550;
+}
 .sync-conflict-list {
   display: flex;
   flex-direction: column;

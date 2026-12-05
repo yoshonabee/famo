@@ -27,6 +27,7 @@ import {
   type ConflictField,
   type ConflictResult,
   type ConflictSide,
+  type SyncConflicts,
   type TaskConflict,
 } from '@/lib/sync-conflicts'
 
@@ -38,6 +39,8 @@ const fieldLabels = {
   completed: 'syncConflictFieldCompleted',
   links: 'syncConflictFieldLinks',
 } as const
+
+type KnownProject = Pick<Project, 'id' | 'name' | 'color'>
 
 function isStale(error: unknown) {
   return error instanceof ApiError && [404, 409].includes(error.status)
@@ -65,7 +68,7 @@ function TaskValue({
 }: {
   task: Task | null
   field: ConflictField
-  projects: Project[] | undefined
+  projects: KnownProject[]
 }) {
   const { t, locale } = useLanguage()
   if (!task) return <span className="sync-conflict-empty">—</span>
@@ -93,7 +96,7 @@ function TaskValue({
             {t('syncConflictNoProject')}
           </span>
         )
-      const project = projects?.find(({ id }) => id === task.project_id)
+      const project = projects.find(({ id }) => id === task.project_id)
       return project ? (
         <span className="sync-conflict-project">
           <span
@@ -105,7 +108,7 @@ function TaskValue({
         </span>
       ) : (
         <span className="sync-conflict-empty">
-          {t('syncConflictUnknownProject')}
+          {t('syncConflictProjectNotSynced')}
         </span>
       )
     }
@@ -232,7 +235,7 @@ function TaskConflictCard({
   onStale,
 }: {
   conflict: TaskConflict
-  projects: Project[] | undefined
+  projects: KnownProject[]
   headingRef: (element: HTMLHeadingElement | null) => void
   onResolved: (result: ConflictResult, message: string) => void
   onStale: () => void
@@ -566,13 +569,32 @@ export function SyncConflictsDialog() {
     queryFn: ({ signal }) => request<Project[]>('/projects', undefined, signal),
   })
   const [announcement, setAnnouncement] = useState('')
+  const confirmId = useId()
   const headings = useRef(new Map<string, HTMLHeadingElement>())
   const titleRef = useRef<HTMLHeadingElement>(null)
   const focusAfter = useRef<number | null>(null)
+  // Resolving everything asks first. The confirmation keeps the list the
+  // person reviewed, so its count and versions match what is sent.
+  const [confirming, setConfirming] = useState<{
+    choice: ConflictSide
+    conflicts: SyncConflicts
+  } | null>(null)
+  const bulkButtons = useRef(new Map<ConflictSide, HTMLButtonElement>())
+  const cancelConfirm = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (confirming) cancelConfirm.current?.focus()
+  }, [confirming])
+  function stopConfirming() {
+    const choice = confirming?.choice
+    setConfirming(null)
+    if (choice)
+      requestAnimationFrame(() => bulkButtons.current.get(choice)?.focus())
+  }
   const resolveAll = useMutation({
-    mutationFn: (choice: ConflictSide) =>
-      resolveAllConflicts(conflicts.data!, choice),
+    mutationFn: (pending: { choice: ConflictSide; conflicts: SyncConflicts }) =>
+      resolveAllConflicts(pending.conflicts, pending.choice),
     onSuccess: (result) => {
+      setConfirming(null)
       afterResolution(client, result)
       focusAfter.current = 0
       setAnnouncement(
@@ -583,6 +605,10 @@ export function SyncConflictsDialog() {
     },
   })
   const data = conflicts.data
+  const knownProjects: KnownProject[] = [...(projects.data ?? [])]
+  for (const project of data?.collections?.remote.projects ?? [])
+    if (!knownProjects.some(({ id }) => id === project.id))
+      knownProjects.push(project)
   const order = [
     ...(data?.collections ? ['collections'] : []),
     ...(data?.tasks.map(({ task_id }) => `task:${task_id}`) ?? []),
@@ -615,6 +641,11 @@ export function SyncConflictsDialog() {
   return (
     <DialogContent
       className="sync-conflicts-dialog max-w-4xl"
+      onEscapeKeyDown={(event) => {
+        if (!confirming || resolveAll.isPending) return
+        event.preventDefault()
+        stopConfirming()
+      }}
       onOpenAutoFocus={(event) => {
         event.preventDefault()
         titleRef.current?.focus()
@@ -653,25 +684,67 @@ export function SyncConflictsDialog() {
               role="group"
               aria-label={t('syncConflictsResolveAll')}
             >
-              <span>{t('syncConflictsResolveAllDescription')}</span>
-              <div className="sync-conflict-actions">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={resolveAll.isPending}
-                  onClick={() => resolveAll.mutate('remote')}
-                >
-                  {t('syncConflictsKeepAllTheirs')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={resolveAll.isPending}
-                  onClick={() => resolveAll.mutate('local')}
-                >
-                  {t('syncConflictsKeepAllMine')}
-                </Button>
-              </div>
+              {confirming ? (
+                <>
+                  <span id={confirmId} className="sync-conflicts-confirm">
+                    {confirming.choice === 'local'
+                      ? t(
+                          'syncConflictsConfirmMine',
+                          confirming.conflicts.count,
+                        )
+                      : t(
+                          'syncConflictsConfirmTheirs',
+                          confirming.conflicts.count,
+                        )}
+                  </span>
+                  <div className="sync-conflict-actions">
+                    <Button
+                      ref={cancelConfirm}
+                      type="button"
+                      variant="outline"
+                      disabled={resolveAll.isPending}
+                      onClick={stopConfirming}
+                    >
+                      {t('cancel')}
+                    </Button>
+                    <Button
+                      type="button"
+                      aria-describedby={confirmId}
+                      disabled={resolveAll.isPending}
+                      onClick={() => resolveAll.mutate(confirming)}
+                    >
+                      {resolveAll.isPending
+                        ? t('syncConflictResolving')
+                        : t('syncConflictsConfirm')}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span>{t('syncConflictsResolveAllDescription')}</span>
+                  <div className="sync-conflict-actions">
+                    {(['remote', 'local'] as const).map((choice) => (
+                      <Button
+                        key={choice}
+                        ref={(element) => {
+                          if (element) bulkButtons.current.set(choice, element)
+                          else bulkButtons.current.delete(choice)
+                        }}
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          resolveAll.reset()
+                          setConfirming({ choice, conflicts: data })
+                        }}
+                      >
+                        {choice === 'local'
+                          ? t('syncConflictsKeepAllMine')
+                          : t('syncConflictsKeepAllTheirs')}
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              )}
               {resolveAll.isError && (
                 <p className="inline-edit-error" role="alert">
                   {errorText(resolveAll.error)}
@@ -693,7 +766,7 @@ export function SyncConflictsDialog() {
               <TaskConflictCard
                 key={`${conflict.task_id}-${conflict.local_version}-${conflict.remote_version}`}
                 conflict={conflict}
-                projects={projects.data}
+                projects={knownProjects}
                 headingRef={headingRef(`task:${conflict.task_id}`)}
                 onResolved={resolved(`task:${conflict.task_id}`)}
                 onStale={() => setAnnouncement(t('syncConflictStale'))}
