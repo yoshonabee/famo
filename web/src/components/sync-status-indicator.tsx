@@ -1,8 +1,11 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { SyncConflictsDialog } from '@/components/sync-conflicts-dialog'
 import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
 import { isDesktop } from '@/lib/desktop'
 import { useLanguage } from '@/lib/i18n'
+import { syncConflictsKey, useSyncConflicts } from '@/lib/sync-conflicts'
 import { requestDesktopSync, useSyncStatus } from '@/lib/sync-status'
 
 const labels = {
@@ -56,8 +59,35 @@ export function SyncStatusIndicator() {
     openedAt: number
     timestamp: string | null
   } | null>(null)
-  const { status, last_successful_at, unsynced_count } = useSyncStatus()
-  if (status === 'disabled') return null
+  const [conflictsOpen, setConflictsOpen] = useState(false)
+  const details = useSyncStatus()
+  const { last_successful_at, unsynced_count } = details
+  // The desktop pushes status events; the local web polls for conflicts.
+  const conflicts = useSyncConflicts(!isDesktop())
+  const desktopConflicts = details.conflict_count ?? 0
+  useEffect(() => {
+    if (isDesktop())
+      void client.invalidateQueries({ queryKey: syncConflictsKey })
+  }, [client, details.status, desktopConflicts])
+  const conflictCount = conflicts.data?.count ?? desktopConflicts
+  const hasConflicts = conflictCount > 0
+  // A local server without a sync runner still shows stored conflicts.
+  const status =
+    hasConflicts && details.status !== 'offline' ? 'conflict' : details.status
+  const conflictsDialog = (
+    <Dialog open={conflictsOpen} onOpenChange={setConflictsOpen}>
+      {conflictsOpen && <SyncConflictsDialog />}
+    </Dialog>
+  )
+  // Both branches keep the dialog in the same position, so it stays open
+  // with its state after the last conflict is resolved.
+  if (status === 'disabled')
+    return (
+      <>
+        {null}
+        {conflictsDialog}
+      </>
+    )
 
   const label = t(labels[status])
   function showDetails() {
@@ -68,6 +98,11 @@ export function SyncStatusIndicator() {
   }
 
   function refresh() {
+    if (hasConflicts || status === 'conflict') {
+      setPreview(null)
+      setConflictsOpen(true)
+      return
+    }
     if (isDesktop()) {
       void requestDesktopSync().catch((error: unknown) => {
         console.error('Could not request desktop sync', error)
@@ -81,64 +116,78 @@ export function SyncStatusIndicator() {
   }
 
   return (
-    <div
-      className="sync-status-indicator"
-      onPointerLeave={(event) => {
-        if (event.pointerType !== 'touch') setPreview(null)
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && preview) {
-          event.stopPropagation()
-          setPreview(null)
-        }
-      }}
-    >
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        className="size-8"
-        aria-label={t('syncNow')}
-        aria-describedby={preview ? detailsId : descriptionId}
-        data-sync-status={status}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== 'touch') showDetails()
+    <>
+      <div
+        className="sync-status-indicator"
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch') setPreview(null)
         }}
-        onPointerUp={(event) => {
-          if (event.pointerType !== 'touch') return
-          if (preview) setPreview(null)
-          else showDetails()
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && preview) {
+            event.stopPropagation()
+            setPreview(null)
+          }
         }}
-        onFocus={(event) => {
-          if (event.currentTarget.matches(':focus-visible')) showDetails()
-        }}
-        onBlur={() => setPreview(null)}
-        onClick={refresh}
       >
-        <span
-          className={`size-2 rounded-full ${colors[status]}`}
-          aria-hidden="true"
-        />
-      </Button>
-      {preview && (
-        <div className="sync-status-details" id={detailsId} role="tooltip">
-          <div>{label}</div>
-          <div>
-            {preview.timestamp ? (
-              <LastSynced
-                timestamp={preview.timestamp}
-                openedAt={preview.openedAt}
-              />
-            ) : (
-              t('syncNotYetSuccessful')
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className={hasConflicts ? 'h-8 w-auto gap-1 px-1.5' : 'size-8'}
+          aria-label={
+            hasConflicts ? t('syncConflictsOpen', conflictCount) : t('syncNow')
+          }
+          aria-haspopup={hasConflicts ? 'dialog' : undefined}
+          aria-describedby={preview ? detailsId : descriptionId}
+          data-sync-status={status}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'touch') showDetails()
+          }}
+          onPointerUp={(event) => {
+            if (event.pointerType !== 'touch') return
+            if (preview) setPreview(null)
+            else showDetails()
+          }}
+          onFocus={(event) => {
+            if (event.currentTarget.matches(':focus-visible')) showDetails()
+          }}
+          onBlur={() => setPreview(null)}
+          onClick={refresh}
+        >
+          <span
+            className={`size-2 rounded-full ${colors[status]}`}
+            aria-hidden="true"
+          />
+          {hasConflicts && (
+            <span className="sync-conflict-count" aria-hidden="true">
+              {conflictCount}
+            </span>
+          )}
+        </Button>
+        {preview && (
+          <div className="sync-status-details" id={detailsId} role="tooltip">
+            <div>{label}</div>
+            <div>
+              {preview.timestamp ? (
+                <LastSynced
+                  timestamp={preview.timestamp}
+                  openedAt={preview.openedAt}
+                />
+              ) : (
+                t('syncNotYetSuccessful')
+              )}
+            </div>
+            <div>{t('syncUnsyncedCount', unsynced_count)}</div>
+            {hasConflicts && (
+              <div>{t('syncConflictsCount', conflictCount)}</div>
             )}
           </div>
-          <div>{t('syncUnsyncedCount', unsynced_count)}</div>
-        </div>
-      )}
-      <span id={descriptionId} role="status" className="sr-only">
-        {label}
-      </span>
-    </div>
+        )}
+        <span id={descriptionId} role="status" className="sr-only">
+          {label}
+        </span>
+      </div>
+      {conflictsDialog}
+    </>
   )
 }

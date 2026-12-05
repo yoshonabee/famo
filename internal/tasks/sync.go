@@ -543,76 +543,9 @@ func (s *Store) SyncStatus(ctx context.Context) (SyncStatus, error) {
 // the chosen draft. Choosing local queues a new operation against the remote
 // version the user inspected. A further remote edit can conflict again.
 func (s *Store) ResolveSyncConflict(ctx context.Context, taskID string, localVersion, remoteVersion int, keepLocal bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var local string
-	var remote *string
-	err = tx.QueryRowContext(ctx, `
-		SELECT COALESCE(
-			(SELECT document FROM tasks WHERE id=c.task_id),
-			(SELECT document FROM sync_outbox WHERE task_id=c.task_id ORDER BY number DESC LIMIT 1)),c.remote
-		FROM sync_conflicts c WHERE c.task_id=?`, taskID).Scan(&local, &remote)
-	if errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("no sync conflict for task %q", taskID)
-	}
-	if err != nil {
-		return err
-	}
-	var remoteTask Task
-	if remote != nil {
-		if err := json.Unmarshal([]byte(*remote), &remoteTask); err != nil {
-			return err
-		}
-	}
-	var localTask Task
-	if err := json.Unmarshal([]byte(local), &localTask); err != nil {
-		return err
-	}
-	if localTask.Version != localVersion || remoteTask.Version != remoteVersion {
-		return fmt.Errorf("sync conflict changed for task %q; read sync status again", taskID)
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_outbox WHERE task_id=?`, taskID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_conflicts WHERE task_id=?`, taskID); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_deferred WHERE task_id=?`, taskID); err != nil {
-		return err
-	}
+	choice := ConflictKeepRemote
 	if keepLocal {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO sync_outbox(operation_id,task_id,base_version,document) VALUES(?,?,?,?)`,
-			id(), taskID, remoteTask.Version, local); err != nil {
-			return err
-		}
-	} else if remote != nil {
-		if err := suppressSyncTriggers(ctx, tx, true); err != nil {
-			return err
-		}
-		if err := writeRemoteTask(ctx, tx, remoteTask); err != nil {
-			return err
-		}
-		if err := suppressSyncTriggers(ctx, tx, false); err != nil {
-			return err
-		}
-	} else {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM task_order WHERE task_id=?`, taskID); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM tasks WHERE id=?`, taskID); err != nil {
-			return err
-		}
+		choice = ConflictKeepLocal
 	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO sync_versions(task_id,version) VALUES(?,?)
-		ON CONFLICT(task_id) DO UPDATE SET version=excluded.version`, taskID, remoteTask.Version); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.ResolveTaskConflict(ctx, taskID, localVersion, remoteVersion, TaskConflictResolution{Choice: choice})
 }
