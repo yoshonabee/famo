@@ -23,7 +23,7 @@ Use `README.md` for current behavior and `TODO.md` for planned work.
 
 ## Build, Test, and Development Commands
 
-Requires Go 1.26.5+, Node.js 24 LTS+, and npm. Run commands from the repository root unless specified.
+Requires Go 1.26.11+, Node.js 24 LTS+, and npm. Run commands from the repository root unless specified.
 
 - `cd web && npm ci`: install frontend dependencies.
 - `make dev-api` and `make dev-web`: run in separate terminals; API uses port 8787, Vite uses 5173 and proxies `/api`.
