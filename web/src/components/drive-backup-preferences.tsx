@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { DriveRestoreDialog } from '@/components/drive-restore-dialog'
 import { Button } from '@/components/ui/button'
 import { driveBackupCall } from '@/lib/desktop'
 import { useLanguage } from '@/lib/i18n'
@@ -10,6 +11,7 @@ export function DriveBackupPreferences({ active }: { active: boolean }) {
   const { t } = useLanguage()
   const queryClient = useQueryClient()
   const pending = useRef<AbortController | null>(null)
+  const [restoring, setRestoring] = useState(false)
   const connection = useQuery({
     queryKey: ['drive-backup-connected'],
     queryFn: () => driveBackupCall<boolean>('Connected'),
@@ -61,6 +63,16 @@ export function DriveBackupPreferences({ active }: { active: boolean }) {
               {t('driveBackupNow')}
             </Button>
           )}
+          {connected && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setRestoring(true)}
+            >
+              {t('driveRestore')}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -109,6 +121,9 @@ export function DriveBackupPreferences({ active }: { active: boolean }) {
           </p>
         )}
       </div>
+      {restoring && (
+        <DriveRestoreDialog open={restoring} onOpenChange={setRestoring} />
+      )}
     </section>
   )
 }

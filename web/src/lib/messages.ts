@@ -25,6 +25,63 @@ export const messages = {
     '查看 Google 設定說明',
     'View Google setup instructions',
   ],
+  driveRestore: ['還原…', 'Restore…'],
+  driveRestoreBack: ['返回', 'Back'],
+  driveRestoreConfirm: ['還原此備份', 'Restore this backup'],
+  driveRestoreConfirmBody: [
+    '目前資料會被這份備份取代。備份之後新增或修改的任務、Project、Board 與設定都不會保留在 Famo 中。',
+    'Your current data will be replaced by this backup. Tasks, Projects, Boards and settings added or changed after the backup will no longer be in Famo.',
+  ],
+  driveRestoreConfirmTitle: [
+    '還原 {1} 的備份？',
+    'Restore the backup from {1}?',
+  ],
+  driveRestoreDescription: [
+    '選擇 Famo 先前上傳到「我的雲端硬碟」的備份。',
+    'Choose a backup Famo uploaded to My Drive earlier.',
+  ],
+  driveRestoreDone: ['已還原 {1} 的備份。', 'Restored the backup from {1}.'],
+  driveRestoreEmpty: [
+    '找不到 Famo 建立的備份。請先按「立即備份」。',
+    'No backups made by Famo were found. Use Back up now first.',
+  ],
+  driveRestoreErrorInvalid: [
+    '這不是有效的 Famo 備份檔，或檔案已損毀。目前的資料沒有變更。',
+    'This is not a valid Famo backup, or the file is damaged. Your current data was not changed.',
+  ],
+  driveRestoreErrorSafetyCopy: [
+    '無法建立目前資料的安全副本，已取消還原。目前的資料沒有變更。',
+    'Could not save a safety copy of your current data, so the restore was cancelled. Your current data was not changed.',
+  ],
+  driveRestoreErrorSyncMismatch: [
+    '此備份綁定另一個同步位址或帳號，無法與目前的同步設定搭配。請先在設定中移除或更換同步，再還原。目前的資料沒有變更。',
+    'This backup is tied to a different sync address or account than your current sync settings. Remove or change sync in Settings, then restore. Your current data was not changed.',
+  ],
+  driveRestoreErrorTooNew: [
+    '此備份由較新版本的 Famo 建立（資料庫版本 {1}，此版本最高支援 {2}）。請先更新 Famo 後再還原。目前的資料沒有變更。',
+    'This backup was made by a newer version of Famo (database version {1}; this version supports up to {2}). Update Famo, then restore. Your current data was not changed.',
+  ],
+  driveRestoreItem: ['還原 {1} 的備份', 'Restore the backup from {1}'],
+  driveRestoreListLabel: ['Google Drive 備份', 'Google Drive backups'],
+  driveRestoreLoading: ['正在讀取備份清單…', 'Loading backups…'],
+  driveRestoreRetry: ['重新讀取', 'Reload list'],
+  driveRestoreSafetyCopy: [
+    '還原前，Famo 會先在資料庫旁建立目前資料的安全副本，檔名含時間戳記。',
+    'Before restoring, Famo saves a safety copy of your current data next to the database, with a timestamp in its name.',
+  ],
+  driveRestoreSafetyCopySaved: ['安全副本：{1}', 'Safety copy: {1}'],
+  driveRestoreSyncBody: [
+    '這份備份比目前的資料舊，下次同步可能出現衝突。Famo 不會重設同步位置：備份內記錄的同步位置會照原樣保留，之後其他裝置的較新內容會重新下載；內容不同的任務會顯示為同步衝突，可在 Famo 內逐一選擇保留本機或遠端版本。這台 Mac 上尚未同步的變更不會上傳，只保留在安全副本中。',
+    'This backup is older than your current data, so the next sync may find conflicts. Famo does not reset the sync position: the one stored in the backup is kept as is, newer changes from other devices are downloaded again, and tasks that differ appear as sync conflicts where you choose to keep the local or the remote version in Famo. Changes on this Mac that were not synced yet are not uploaded; they stay only in the safety copy.',
+  ],
+  driveRestoreSyncTitle: ['已啟用同步', 'Sync is on'],
+  driveRestoreTitle: ['從 Google Drive 還原', 'Restore from Google Drive'],
+  driveRestoreUnknownVersion: ['版本未知', 'Version unknown'],
+  driveRestoreVersion: ['Famo {1}', 'Famo {1}'],
+  driveRestoreWorking: [
+    '正在下載、檢查並還原備份。請不要結束 Famo。',
+    'Downloading, checking and restoring the backup. Please keep Famo open.',
+  ],
   driveBackupUploading: [
     '正在建立並上傳 SQLite 備份…',
     'Creating and uploading the SQLite backup…',
