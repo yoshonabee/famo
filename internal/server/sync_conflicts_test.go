@@ -195,7 +195,7 @@ func TestSyncConflictEndpointsMatchCLIResolution(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			h := New(store, nil)
+			h := signedIn(t, store, New(store, nil, Options{}))
 			view := readConflicts(t, h)
 			if view.Count != 2 || len(view.Tasks) != 1 || view.Collections == nil {
 				t.Fatalf("conflicts: %+v", view)
@@ -236,7 +236,7 @@ func TestSyncConflictEndpointsMergeAndResolveAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	h := New(store, nil)
+	h := signedIn(t, store, New(store, nil, Options{}))
 
 	resolve := "/api/sync/conflicts/tasks/" + fixture.taskID + "/resolve"
 	for _, tc := range []struct {
@@ -300,12 +300,17 @@ func TestSyncConflictEndpointsAreNotOnTheAgentAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	external := NewDesktopAPI(store, nil)
+	external := asAgent(t, store, NewDesktopAPI(store, nil, Options{}))
 	if res := conflictCall(t, external, http.MethodGet, "/api/sync/conflicts", ""); res.Code != http.StatusNotFound {
 		t.Fatalf("Agent API listed conflicts: %d", res.Code)
 	}
 	if res := conflictCall(t, external, http.MethodPost, "/api/sync/conflicts/resolve-all", `{"choice":"local","tasks":[]}`); res.Code != http.StatusNotFound {
 		t.Fatalf("Agent API resolved conflicts: %d", res.Code)
+	}
+	// A token with every scope still cannot reach them on the command-line server.
+	web := asAgent(t, store, New(store, nil, Options{}), tasks.ScopeRead, tasks.ScopeWrite, tasks.ScopeComplete, tasks.ScopeWorkspace)
+	if res := conflictCall(t, web, http.MethodGet, "/api/sync/conflicts", ""); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "app_only") {
+		t.Fatalf("agent token listed conflicts: %d %s", res.Code, res.Body)
 	}
 	embedded := NewEmbedded(store, nil)
 	r := httptest.NewRequest(http.MethodGet, "/api/sync/conflicts", bytes.NewReader(nil))

@@ -37,7 +37,7 @@ func TestExportEndpoint(t *testing.T) {
 		return res
 	}
 
-	for name, h := range map[string]http.Handler{"web": New(store, assets), "desktop": NewEmbedded(store, assets)} {
+	for name, h := range map[string]http.Handler{"web": signedIn(t, store, New(store, assets, Options{})), "desktop": NewEmbedded(store, assets)} {
 		t.Run(name+" json", func(t *testing.T) {
 			res := get(h, "http://127.0.0.1/api/export?format=json")
 			if res.Code != 200 || res.Header().Get("Content-Type") != "application/json; charset=utf-8" ||
@@ -66,15 +66,22 @@ func TestExportEndpoint(t *testing.T) {
 		"http://127.0.0.1/api/export", "http://127.0.0.1/api/export?format=xml",
 		"http://127.0.0.1/api/export?format=json&include_deleted=maybe",
 	} {
-		if res := get(New(store, assets), target); res.Code != http.StatusBadRequest || res.Header().Get("Content-Disposition") != "" {
+		if res := get(signedIn(t, store, New(store, assets, Options{})), target); res.Code != http.StatusBadRequest || res.Header().Get("Content-Disposition") != "" {
 			t.Errorf("%s: %d %v", target, res.Code, res.Header())
 		}
 	}
 	// The Agent API must not expose a data dump, and network hosts are refused.
-	if res := get(NewDesktopAPI(store, assets), "http://127.0.0.1/api/export?format=json"); res.Code != http.StatusNotFound {
+	if res := get(asAgent(t, store, NewDesktopAPI(store, assets, Options{})), "http://127.0.0.1/api/export?format=json"); res.Code != http.StatusNotFound {
 		t.Errorf("agent API status = %d", res.Code)
 	}
-	if res := get(New(store, assets), "http://evil.example/api/export?format=json"); res.Code != http.StatusForbidden {
+	agentToken := asAgent(t, store, New(store, assets, Options{}), tasks.ScopeRead, tasks.ScopeWrite, tasks.ScopeComplete, tasks.ScopeWorkspace)
+	if res := get(agentToken, "http://127.0.0.1/api/export?format=json"); res.Code != http.StatusForbidden || res.Header().Get("Content-Disposition") != "" {
+		t.Errorf("agent token on web server status = %d", res.Code)
+	}
+	if res := get(New(store, assets, Options{}), "http://127.0.0.1/api/export?format=json"); res.Code != http.StatusUnauthorized {
+		t.Errorf("signed-out status = %d", res.Code)
+	}
+	if res := get(signedIn(t, store, New(store, assets, Options{})), "http://evil.example/api/export?format=json"); res.Code != http.StatusForbidden {
 		t.Errorf("foreign host status = %d", res.Code)
 	}
 }

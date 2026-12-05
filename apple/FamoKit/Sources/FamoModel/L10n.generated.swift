@@ -15,6 +15,8 @@ public enum L10n {
   public static var `addTheme`: String { tr("addTheme", "Add theme") }
   public static var `addThisTask`: String { tr("addThisTask", "Add this task") }
   public static func `addingNamedTask`(_ p1: Any) -> String { tr("addingNamedTask", "Adding task: %1$@", p1) }
+  public static var `agentConnections`: String { tr("agentConnections", "Connected agents") }
+  public static var `agentConnectionsDescription`: String { tr("agentConnectionsDescription", "When a CLI or MCP client connects for the first time, Famo asks you to allow or deny it. Revoking a connection invalidates its access token immediately.") }
   public static var `agentTools`: String { tr("agentTools", "Agent tools") }
   public static var `agentWebDescription`: String { tr("agentWebDescription", "The web app and Agent share a local service. The desktop app can toggle the Agent API independently.") }
   public static var `agentWorkspace`: String { tr("agentWorkspace", "Agent workspace") }
@@ -51,6 +53,8 @@ public enum L10n {
   public static func `boardIconValue`(_ p1: Any) -> String { tr("boardIconValue", "Board icon: %1$@", p1) }
   public static var `boardName`: String { tr("boardName", "Board name") }
   public static var `borderColor`: String { tr("borderColor", "Border") }
+  public static var `browserSession`: String { tr("browserSession", "Web browser") }
+  public static var `browserSessionScope`: String { tr("browserSessionScope", "Signed-in web interface with full access") }
   public static func `calendarMonth`(_ p1: Any) -> String { tr("calendarMonth", "%1$@", p1) }
   public static func `calendarMonthHeading`(_ p1: Any, _ p2: Any) -> String { tr("calendarMonthHeading", "%2$@ %1$@", p1, p2) }
   public static func `calendarYear`(_ p1: Any) -> String { tr("calendarYear", "%1$@", p1) }
@@ -83,6 +87,10 @@ public enum L10n {
   public static var `confirmDelete`: String { tr("confirmDelete", "Confirm deletion") }
   public static func `confirmDeleteCollection`(_ p1: Any) -> String { tr("confirmDeleteCollection", "Delete “%1$@”? This action is permanent.", p1) }
   public static var `confirmPurgeDescription`: String { tr("confirmPurgeDescription", "This permanently removes tasks deleted at least 7 days ago and their sorting data from Famo.") }
+  public static var `confirmRevoke`: String { tr("confirmRevoke", "Confirm revoke") }
+  public static func `connectionCreated`(_ p1: Any) -> String { tr("connectionCreated", "Created %1$@", p1) }
+  public static func `connectionLastUsed`(_ p1: Any) -> String { tr("connectionLastUsed", "Last used %1$@", p1) }
+  public static var `connectionNeverUsed`: String { tr("connectionNeverUsed", "Never used") }
   public static var `copy`: String { tr("copy", "Copy") }
   public static var `copyFailed`: String { tr("copyFailed", "Could not copy the command. Select it to copy it manually.") }
   public static func `copyNamed`(_ p1: Any) -> String { tr("copyNamed", "Copy %1$@", p1) }
@@ -220,6 +228,7 @@ public enum L10n {
   public static var `lightThemes`: String { tr("lightThemes", "Light themes") }
   public static func `linkDraftError`(_ p1: Any) -> String { tr("linkDraftError", "%1$@. The URL is still here. Review the latest task details and try again.", p1) }
   public static var `linkUrl`: String { tr("linkUrl", "Link URL") }
+  public static var `listSeparator`: String { tr("listSeparator", ", ") }
   public static var `livePreview`: String { tr("livePreview", "Live preview") }
   public static var `loadBoardFailed`: String { tr("loadBoardFailed", "Could not load Board.") }
   public static var `loadLatestDate`: String { tr("loadLatestDate", "Load latest date") }
@@ -228,6 +237,7 @@ public enum L10n {
   public static var `loadTasksFailed`: String { tr("loadTasksFailed", "Could not load tasks. Try again.") }
   public static var `loading`: String { tr("loading", "Loading…") }
   public static var `loadingAgentTools`: String { tr("loadingAgentTools", "Loading Agent tools…") }
+  public static var `loadingConnections`: String { tr("loadingConnections", "Loading connections…") }
   public static var `loadingProjects`: String { tr("loadingProjects", "Loading Projects…") }
   public static var `loadingToday`: String { tr("loadingToday", "Loading today's tasks…") }
   public static var `loadingWorkspace`: String { tr("loadingWorkspace", "Loading workspace…") }
@@ -266,6 +276,7 @@ public enum L10n {
   public static var `nextYears`: String { tr("nextYears", "Next group of years") }
   public static var `noBoards`: String { tr("noBoards", "No Boards yet") }
   public static var `noCompletedTasks`: String { tr("noCompletedTasks", "No completed tasks yet") }
+  public static var `noConnections`: String { tr("noConnections", "No agents are connected.") }
   public static var `noDeletedTasks`: String { tr("noDeletedTasks", "No recently deleted tasks") }
   public static var `noEarlierTasks`: String { tr("noEarlierTasks", "No earlier incomplete tasks") }
   public static var `noLinks`: String { tr("noLinks", "No links yet") }
@@ -341,6 +352,8 @@ public enum L10n {
   public static func `restoreNamedTask`(_ p1: Any) -> String { tr("restoreNamedTask", "Restore task: %1$@", p1) }
   public static var `retry`: String { tr("retry", "Retry") }
   public static var `reviewBoardDraft`: String { tr("reviewBoardDraft", "Keep draft") }
+  public static var `revoke`: String { tr("revoke", "Revoke") }
+  public static func `revokeNamed`(_ p1: Any) -> String { tr("revokeNamed", "Revoke %1$@", p1) }
   public static var `rosePink`: String { tr("rosePink", "Rose pink") }
   public static var `sampleMeetingTask`: String { tr("sampleMeetingTask", "Organize meeting notes") }
   public static var `sampleProjectTask`: String { tr("sampleProjectTask", "Reply with a project update") }
@@ -353,6 +366,10 @@ public enum L10n {
   public static var `saving`: String { tr("saving", "Saving…") }
   public static var `savingDraft`: String { tr("savingDraft", "Saving") }
   public static var `scheduleToday`: String { tr("scheduleToday", "Move to today") }
+  public static var `scopeComplete`: String { tr("scopeComplete", "Complete tasks") }
+  public static var `scopeRead`: String { tr("scopeRead", "Read") }
+  public static var `scopeWorkspace`: String { tr("scopeWorkspace", "Change workspaces") }
+  public static var `scopeWrite`: String { tr("scopeWrite", "Edit") }
   public static var `search`: String { tr("search", "Search") }
   public static var `searchAllTasks`: String { tr("searchAllTasks", "Search all tasks") }
   public static var `searchHelp`: String { tr("searchHelp", "Search the current list. Press Enter to return.") }
@@ -374,6 +391,8 @@ public enum L10n {
   public static var `showTodayTab`: String { tr("showTodayTab", "Show the default Today tab") }
   public static var `sidebar`: String { tr("sidebar", "Sidebar") }
   public static var `sidebarColor`: String { tr("sidebarColor", "Sidebar background") }
+  public static var `signInRequired`: String { tr("signInRequired", "Sign in to Famo") }
+  public static var `signInRequiredDescription`: String { tr("signInRequiredDescription", "Open the sign-in link that famo printed in the terminal when it started, then reload this page. This browser will stay signed in.") }
   public static var `skillInstallCommand`: String { tr("skillInstallCommand", "Skill installation command") }
   public static var `slateGray`: String { tr("slateGray", "Slate gray") }
   public static func `staleCollection`(_ p1: Any) -> String { tr("staleCollection", "%1$@. Close and reopen the editor, then check the latest version.", p1) }
@@ -540,6 +559,7 @@ public enum L10n {
   public static var `undatedTaskList`: String { tr("undatedTaskList", "Undated tasks") }
   public static func `undatedTasksCount`(_ p1: Any) -> String { tr("undatedTasksCount", "Undated (%1$@)", p1) }
   public static var `updateCli`: String { tr("updateCli", "Update CLI") }
+  public static func `updatedByAgent`(_ p1: Any, _ p2: Any) -> String { tr("updatedByAgent", "Updated by %1$@ · %2$@", p1, p2) }
   public static func `viewMoreLinks`(_ p1: Any, _ p2: Any) -> String { tr("viewMoreLinks", "View %1$@ more links for %2$@", p1, p2) }
   public static func `viewOneMoreLink`(_ p1: Any, _ p2: Any) -> String { tr("viewOneMoreLink", "View %1$@ more link for %2$@", p1, p2) }
   public static var `workspaceInstructions`: String { tr("workspaceInstructions", "Workspace instructions (optional)") }

@@ -47,7 +47,7 @@ func TestAssignProjectAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler := New(store, fstest.MapFS{})
+	handler := signedIn(t, store, New(store, fstest.MapFS{}, Options{}))
 	assign := func(t *testing.T, projectID *string, items []tasks.TaskVersion, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		body, err := json.Marshal(map[string]any{"project_id": projectID, "tasks": items})

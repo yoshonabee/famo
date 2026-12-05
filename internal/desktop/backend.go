@@ -35,6 +35,9 @@ type Config struct {
 	onSyncTasksChanged   func()
 	onSyncStatusChanged  func()
 	UseAPIPreference     bool // Used for the default desktop launch, without an explicit -addr.
+	// PairingPrompt asks the user to allow or deny a pairing request, then
+	// calls Backend.DecidePairing. Nil disables pairing.
+	PairingPrompt func(server.PairingRequest)
 }
 
 func DefaultDatabasePath() (string, error) {
@@ -68,6 +71,7 @@ type Backend struct {
 	closed   bool
 	closeErr error
 	stopSync func()
+	pairing  *server.Pairing
 }
 
 type runningAPI struct {
@@ -269,9 +273,14 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 }
 
 // useStore builds the HTTP handlers served from store.
+// Pending pairing requests belong to the replaced database and are dropped.
 func (b *Backend) useStore(store *tasks.Store) {
+	b.pairing = nil
+	if b.cfg.PairingPrompt != nil {
+		b.pairing = server.NewPairing(store, b.cfg.PairingPrompt)
+	}
 	b.routes = b.observeSyncWrites(server.NewEmbedded(store, b.assets))
-	b.apiRoutes = b.observeSyncWrites(server.NewDesktopAPI(store, b.assets))
+	b.apiRoutes = b.observeSyncWrites(server.NewDesktopAPI(store, b.assets, server.Options{Pairing: b.pairing}))
 }
 
 // gate keeps requests out while a restore replaces the database file.
@@ -348,6 +357,16 @@ func (b *Backend) startAPI(listener net.Listener) error {
 }
 
 func (b *Backend) Handler() http.Handler { return b.handler }
+
+// DecidePairing records the user's answer to a pairing request.
+func (b *Backend) DecidePairing(id string, allow bool) error {
+	b.swap.RLock()
+	defer b.swap.RUnlock()
+	if b.pairing == nil {
+		return errors.New("pairing is disabled")
+	}
+	return b.pairing.Decide(id, allow)
+}
 
 func (b *Backend) APIURL() string {
 	b.mu.Lock()

@@ -1541,6 +1541,15 @@ function Detail({
         {completed && (
           <span>{t('completedAt', dateTime(task.completed_at, locale))}</span>
         )}
+        {task.agent_write && (
+          <span className="agent-write-note">
+            {t(
+              'updatedByAgent',
+              task.agent_write.client_name,
+              dateTime(task.agent_write.at, locale),
+            )}
+          </span>
+        )}
       </div>
       <div className="detail-block">
         <h3>{t('notes')}</h3>

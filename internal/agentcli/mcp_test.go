@@ -6,12 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"famo/internal/server"
 	"famo/internal/tasks"
 )
 
@@ -29,9 +27,10 @@ func newMCPHarness(t *testing.T) *mcpHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	api := httptest.NewServer(server.New(db, nil))
-	t.Cleanup(api.Close)
-	s := newMCPServer(func(ctx context.Context) (*client, error) { return connect(ctx, api.URL, "") })
+	api := newTestAPI(t, db)
+	s := newMCPServer(func(ctx context.Context, name string, fn func(*client) (any, error)) (any, error) {
+		return session{directURL: api.url, clientName: name, store: api.store, pair: true}.withClient(ctx, fn)
+	})
 	return &mcpHarness{t: t, db: db, server: s}
 }
 
@@ -300,8 +299,8 @@ func TestMCPToolsMirrorCLI(t *testing.T) {
 }
 
 func TestMCPUnavailableAPIIsToolError(t *testing.T) {
-	s := newMCPServer(func(ctx context.Context) (*client, error) {
-		return connect(ctx, "", filepath.Join(t.TempDir(), "missing.json"))
+	s := newMCPServer(func(ctx context.Context, name string, fn func(*client) (any, error)) (any, error) {
+		return session{infoPath: filepath.Join(t.TempDir(), "missing.json"), clientName: name, store: &memoryTokenStore{}}.withClient(ctx, fn)
 	})
 	h := &mcpHarness{t: t, server: s}
 	result, isErr := h.callTool("list_projects", nil)
@@ -312,7 +311,7 @@ func TestMCPUnavailableAPIIsToolError(t *testing.T) {
 
 func TestMCPCancellationSuppressesResponse(t *testing.T) {
 	block := make(chan struct{})
-	s := newMCPServer(func(ctx context.Context) (*client, error) {
+	s := newMCPServer(func(ctx context.Context, _ string, _ func(*client) (any, error)) (any, error) {
 		close(block)
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -339,10 +338,9 @@ func TestCLIProjectsAndAddWithProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	api := httptest.NewServer(server.New(h.db, nil))
-	t.Cleanup(api.Close)
+	api := newTestAPI(t, h.db)
 	var stdout, stderr bytes.Buffer
-	if code := Run(t.Context(), []string{"--url", api.URL, "add", "--title", "Groceries", "--project", home.ID}, &stdout, &stderr); code != 0 {
+	if code := Run(t.Context(), []string{"--url", api.url, "add", "--title", "Groceries", "--project", home.ID}, &stdout, &stderr); code != 0 {
 		t.Fatalf("add failed: %s", &stderr)
 	}
 	var created task
@@ -350,7 +348,7 @@ func TestCLIProjectsAndAddWithProject(t *testing.T) {
 		t.Fatalf("unexpected task: %s", &stdout)
 	}
 	stdout.Reset()
-	if code := Run(t.Context(), []string{"--url", api.URL, "projects"}, &stdout, &stderr); code != 0 {
+	if code := Run(t.Context(), []string{"--url", api.url, "projects"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("projects failed: %s", &stderr)
 	}
 	var projects []project

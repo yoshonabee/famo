@@ -40,7 +40,7 @@ type action struct {
 	Links       []map[string]string `json:"links,omitempty"`
 }
 
-const usage = `Usage: famo-agent [--api-info PATH | --url URL] COMMAND
+const usage = `Usage: famo-agent [--api-info PATH | --url URL] [--client-name NAME] COMMAND
   today [--date YYYY-MM-DD]              List unfinished tasks and workspace
   context ID                             Read a task and its workspace
   projects                               List Projects
@@ -50,6 +50,9 @@ const usage = `Usage: famo-agent [--api-info PATH | --url URL] COMMAND
                                          Update notes or append links
   complete ID --version N                Mark a task complete
   mcp                                    Run a stdio MCP server with the same tools
+  pair [--scopes read,write,complete] [--token-stdin]
+                                         Request access, or store a token from famo token create
+  unpair                                 Forget this client's stored token
   cli install | uninstall                 Manage the command in ~/.local/bin
   skill install [--dir DIR]               Install the Famo skill
 `
@@ -60,7 +63,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 // RunIO is Run with an explicit standard input, which the MCP server reads.
 func RunIO(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	result, err := run(ctx, args, stdin, stdout)
+	result, err := run(ctx, args, stdin, stdout, stderr)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -85,12 +88,21 @@ func RunIO(ctx context.Context, args []string, stdin io.Reader, stdout, stderr i
 	return 1
 }
 
-func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) (any, error) {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) (any, error) {
 	flags := commandFlags(agent.CLIName)
 	directURL := flags.String("url", "", "explicit loopback API URL")
 	infoPath := flags.String("api-info", "", "desktop API discovery file")
+	clientName := flags.String("client-name", "", "connection name shown in Famo (default famo-agent)")
 	if err := flags.Parse(args); err != nil {
 		return nil, err
+	}
+	sess := session{
+		directURL: *directURL, infoPath: *infoPath, clientName: *clientName,
+		store: newTokenStore(), pair: true,
+		notify: func(message string) { _ = json.NewEncoder(stderr).Encode(map[string]string{"notice": message}) },
+	}
+	if sess.clientName == "" {
+		sess.clientName = defaultClientName
 	}
 	args = flags.Args()
 	if len(args) == 0 {
@@ -109,23 +121,90 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) 
 		if err := parseFlags(flags, args); err != nil {
 			return nil, err
 		}
-		server := newMCPServer(func(ctx context.Context) (*client, error) {
-			return connect(ctx, *directURL, *infoPath)
+		sess.notify = func(message string) { fmt.Fprintln(stderr, message) }
+		server := newMCPServer(func(ctx context.Context, name string, fn func(*client) (any, error)) (any, error) {
+			s := sess
+			if *clientName == "" {
+				s.clientName = name
+			}
+			return s.withClient(ctx, fn)
 		})
 		return nil, server.serve(ctx, stdin, stdout)
-	case "today", "context", "projects", "add", "update", "complete":
-		if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
-			return nil, flag.ErrHelp
+	case "pair":
+		return runPair(ctx, sess, args, stdin)
+	case "unpair":
+		if err := parseFlags(commandFlags("unpair"), args); err != nil {
+			return nil, err
 		}
-		c, err := connect(ctx, *directURL, *infoPath)
+		c, err := connect(ctx, sess.directURL, sess.infoPath)
 		if err != nil {
 			return nil, err
 		}
 		defer c.http.CloseIdleConnections()
-		return runTaskCommand(ctx, c, command, args)
+		if err := sess.store.remove(sess.account(c)); err != nil {
+			return nil, err
+		}
+		return map[string]any{"client_name": sess.clientName, "removed": true,
+			"note": "Revoke the connection in Famo under Settings → Agents to invalidate the token everywhere"}, nil
+	case "today", "context", "projects", "add", "update", "complete":
+		if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+			return nil, flag.ErrHelp
+		}
+		return sess.withClient(ctx, func(c *client) (any, error) { return runTaskCommand(ctx, c, command, args) })
 	default:
 		return nil, fmt.Errorf("unknown command %q. Run famo-agent --help", command)
 	}
+}
+
+func runPair(ctx context.Context, sess session, args []string, stdin io.Reader) (any, error) {
+	flags := commandFlags("pair")
+	scopes := flags.String("scopes", "", "comma-separated scopes (default read,write,complete)")
+	fromStdin := flags.Bool("token-stdin", false, "store a token created with famo token create, read from standard input")
+	if err := parseFlags(flags, args); err != nil {
+		return nil, err
+	}
+	c, err := connect(ctx, sess.directURL, sess.infoPath)
+	if err != nil {
+		return nil, err
+	}
+	defer c.http.CloseIdleConnections()
+	if !c.authRequired {
+		return nil, errors.New("this Famo API does not use access tokens; update Famo")
+	}
+	output := map[string]any{"client_name": sess.clientName, "paired": true, "stored_in": sess.store.describe()}
+	var token string
+	if *fromStdin {
+		data, err := io.ReadAll(io.LimitReader(stdin, 4096))
+		if err != nil {
+			return nil, err
+		}
+		token = strings.TrimSpace(string(data))
+		c.token = token
+		// Any authenticated response proves the token; 403 means it lacks the read scope.
+		if _, err := readWorkspace(ctx, c); err != nil {
+			var response *responseError
+			if !errors.As(err, &response) || response.Status != 403 {
+				return nil, fmt.Errorf("Famo did not accept the token: %w", err)
+			}
+		}
+	} else {
+		var requested []string
+		if *scopes != "" {
+			for _, scope := range strings.Split(*scopes, ",") {
+				requested = append(requested, strings.TrimSpace(scope))
+			}
+		}
+		result, err := requestPairing(ctx, c, sess.clientName, requested, sess.notify)
+		if err != nil {
+			return nil, err
+		}
+		token = result.Token
+		output["connection_id"], output["scopes"] = result.Connection.ID, result.Connection.Scopes
+	}
+	if err := sess.store.save(sess.account(c), token); err != nil {
+		return nil, err
+	}
+	return output, nil
 }
 
 func runTaskCommand(ctx context.Context, c *client, command string, args []string) (any, error) {

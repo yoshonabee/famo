@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"flag"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -30,6 +32,12 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "cleanup" {
 		if err := runCleanup(ctx, os.Args[2:], os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
+			log.Fatal(err)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "token" {
+		if err := runToken(ctx, os.Args[2:], "data/famo.db", os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
 			log.Fatal(err)
 		}
 		return
@@ -74,7 +82,14 @@ func main() {
 			<-done
 		}()
 	}
-	srv := &http.Server{Addr: *addr, Handler: server.New(store, web.Assets()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	// The sign-in link changes every launch. Browsers that used it keep a
+	// session; FAMO_SIGN_IN_CODE fixes the code for automated tests.
+	signInCode := os.Getenv("FAMO_SIGN_IN_CODE")
+	if signInCode == "" {
+		signInCode = rand.Text()
+	}
+	handler := server.New(store, web.Assets(), server.Options{SignInCode: signInCode})
+	srv := &http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -84,6 +99,7 @@ func main() {
 		}
 	}()
 	log.Printf("Famo → http://%s（資料：%s）", *addr, *data)
+	log.Printf("在瀏覽器開啟以登入／Open to sign in：http://%s/api/session?code=%s", *addr, url.QueryEscape(signInCode))
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

@@ -24,10 +24,10 @@ func TestCleanupDeletedRequiresConfirmation(t *testing.T) {
 		body    string
 		status  int
 	}{
-		{"unconfirmed", New(store, assets), `{}`, http.StatusBadRequest},
-		{"web settings", New(store, assets), `{"confirm":true}`, http.StatusOK},
+		{"unconfirmed", signedIn(t, store, New(store, assets, Options{})), `{}`, http.StatusBadRequest},
+		{"web settings", signedIn(t, store, New(store, assets, Options{})), `{"confirm":true}`, http.StatusOK},
 		{"desktop settings", NewEmbedded(store, assets), `{"confirm":true}`, http.StatusOK},
-		{"desktop agent", NewDesktopAPI(store, assets), `{"confirm":true}`, http.StatusNotFound},
+		{"desktop agent", asAgent(t, store, NewDesktopAPI(store, assets, Options{})), `{"confirm":true}`, http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/tasks/recently-deleted/cleanup", strings.NewReader(tc.body))

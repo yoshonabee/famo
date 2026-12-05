@@ -134,6 +134,9 @@ let worker: FakeSyncServer
 let famo: ChildProcess
 let origin: string
 let directory: string
+let session: string
+
+const signInCode = 'famo-e2e-conflicts'
 
 test.describe.configure({ timeout: 180_000 })
 
@@ -165,7 +168,11 @@ test.beforeAll(async () => {
       config,
     ],
     {
-      env: { ...process.env, FAMO_SYNC_LOCAL_TOKEN: worker.token },
+      env: {
+        ...process.env,
+        FAMO_SYNC_LOCAL_TOKEN: worker.token,
+        FAMO_SIGN_IN_CODE: signInCode,
+      },
       stdio: 'ignore',
     },
   )
@@ -179,7 +186,24 @@ test.beforeAll(async () => {
       { timeout: 30_000 },
     )
     .toBe(true)
+  // Sign in once, as from the terminal link, and reuse the session.
+  const signIn = await fetch(`${origin}/api/session?code=${signInCode}`, {
+    redirect: 'manual',
+  })
+  const cookie = /famo_session=([^;]+)/.exec(
+    signIn.headers.get('set-cookie') ?? '',
+  )
+  if (!cookie) throw new Error(`Sign-in failed with status ${signIn.status}`)
+  session = cookie[1]
 })
+
+// Cookies are not scoped by port, so only tests that use the temporary server
+// replace the shared browser session with its own.
+async function useTemporaryServer(page: Page) {
+  await page
+    .context()
+    .addCookies([{ name: 'famo_session', value: session, url: origin }])
+}
 
 test.afterAll(async () => {
   famo?.kill()
@@ -188,13 +212,14 @@ test.afterAll(async () => {
 })
 
 async function api<T>(path: string, body?: unknown): Promise<T> {
+  const headers = { Cookie: `famo_session=${session}` }
   const res = await fetch(
     `${origin}/api${path}`,
     body === undefined
-      ? undefined
+      ? { headers }
       : {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { ...headers, 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         },
   )
@@ -274,6 +299,7 @@ async function openConflicts(page: Page, name: RegExp) {
 test('resolves task and Project conflicts in the app and uploads the result', async ({
   page,
 }) => {
+  await useTemporaryServer(page)
   const { plan, errand } = await seedConflicts(1)
   await page.goto(origin)
   const indicator = page.getByRole('button', { name: '查看 3 個同步衝突' })
@@ -393,6 +419,7 @@ test('resolves task and Project conflicts in the app and uploads the result', as
 test('resolves every conflict with one choice after confirming', async ({
   page,
 }) => {
+  await useTemporaryServer(page)
   const { plan, errand } = await seedConflicts(2)
   // The menu bar panel hands the review to the main window.
   await page.goto(`${origin}/menu-bar.html`)

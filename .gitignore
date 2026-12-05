@@ -15,3 +15,4 @@ sync/.wrangler/
 sync/.dev.vars*
 sync/.env*
 sync/wrangler.local.jsonc
+web/playwright/.auth/

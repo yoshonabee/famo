@@ -308,6 +308,14 @@ func TestDriveRestoreSwapsDatabaseAndKeepsSafetyCopy(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listed) != nil || len(listed) != 2 {
 		t.Fatalf("API after restore: %d %s", w.Code, w.Body)
 	}
+	// The Agent API authenticates against the restored database.
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/tasks", nil)
+	r.Header.Set("Authorization", "Bearer "+agentToken(t, f.backend))
+	f.backend.external.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("Agent API after restore: %d %s", w.Code, w.Body)
+	}
 	// New writes land in the restored database.
 	f.addTask(t, "after restore")
 	if got := titlesIn(t, f.backend.store.Load()); len(got) != 3 {

@@ -16,177 +16,51 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func New(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, true)
+// New serves the browser UI and local API for the command-line server. The
+// browser signs in with opts.SignInCode; other clients present a bearer token.
+func New(store *tasks.Store, assets fs.FS, opts Options) http.Handler {
+	return newHandler(store, assets, localOnly, modeWeb, opts)
 }
 
-func NewDesktopAPI(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, false)
+// NewDesktopAPI serves the desktop app's Agent API, which accepts bearer tokens only.
+func NewDesktopAPI(store *tasks.Store, assets fs.FS, opts Options) http.Handler {
+	return newHandler(store, assets, localOnly, modeDesktopAgent, opts)
 }
 
 // NewEmbedded serves the same API inside Wails' in-process asset server.
 // It must never be exposed on a network listener; network clients use New.
 func NewEmbedded(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, requireJSON, true)
+	return newHandler(store, assets, requireJSON, modeEmbedded, Options{})
 }
 
-func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http.Handler, settingsEditable bool) http.Handler {
+func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http.Handler, m mode, opts Options) http.Handler {
+	auth := newAuthenticator(store, m, opts)
 	r := chi.NewRouter()
 	r.Use(recoverer)
 	r.Use(access)
 	api := func(r chi.Router) {
-		r.Get("/health", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]string{"status": "ok"}) })
-		r.Get("/agent/workspace", func(w http.ResponseWriter, r *http.Request) {
-			workspace, err := store.Workspace(r.Context())
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, workspace)
-		})
-		if settingsEditable {
-			r.Get("/export", exportHandler(store))
-			r.Post("/tasks/recently-deleted/cleanup", func(w http.ResponseWriter, r *http.Request) {
-				var in struct {
-					Confirm bool `json:"confirm"`
-				}
-				if !decode(w, r, &in) {
-					return
-				}
-				if !in.Confirm {
-					write(w, http.StatusBadRequest, map[string]string{"error": "請先確認永久清理"})
-					return
-				}
-				count, err := store.PurgeExpiredDeleted(r.Context())
+		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
+			health := map[string]string{"status": "ok"}
+			if m != modeEmbedded {
+				serverID, err := store.ServerID(r.Context())
 				if err != nil {
 					fail(w, err)
 					return
 				}
-				write(w, http.StatusOK, map[string]int64{"deleted_count": count})
-			})
-			r.Post("/agent/workspace", func(w http.ResponseWriter, r *http.Request) {
-				var workspace agent.Workspace
-				if !decode(w, r, &workspace) {
-					return
-				}
-				saved, err := store.SaveWorkspace(r.Context(), workspace)
-				if err != nil {
-					fail(w, err)
-					return
-				}
-				write(w, 200, saved)
-			})
-			syncConflictRoutes(r, store)
+				health["server_id"] = serverID
+				health["auth"] = "bearer"
+			}
+			write(w, 200, health)
+		})
+		if m != modeEmbedded {
+			pairingRoutes(r, opts.Pairing)
 		}
-		projectRoutes(r, store, settingsEditable)
-		boardRoutes(r, store)
-		r.Get("/tasks", func(w http.ResponseWriter, r *http.Request) {
-			list, err := store.List(r.Context())
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, list)
-		})
-		r.Get("/tasks/recently-deleted", func(w http.ResponseWriter, r *http.Request) {
-			list, err := store.ListRecentlyDeleted(r.Context())
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, list)
-		})
-		r.Post("/tasks", func(w http.ResponseWriter, r *http.Request) {
-			var in tasks.CreateInput
-			if !decode(w, r, &in) {
-				return
-			}
-			t, err := store.Create(r.Context(), in)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 201, t)
-		})
-		r.Post("/tasks/reorder", func(w http.ResponseWriter, r *http.Request) {
-			var in struct {
-				TaskIDs []string `json:"task_ids"`
-			}
-			if !decode(w, r, &in) {
-				return
-			}
-			if err := store.Reorder(r.Context(), in.TaskIDs); err != nil {
-				fail(w, err)
-				return
-			}
-			list, err := store.List(r.Context())
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, list)
-		})
-		r.Post("/tasks/assign-project", func(w http.ResponseWriter, r *http.Request) {
-			var in struct {
-				ProjectID *string             `json:"project_id"`
-				Tasks     []tasks.TaskVersion `json:"tasks"`
-			}
-			if !decode(w, r, &in) {
-				return
-			}
-			if in.ProjectID == nil {
-				fail(w, tasks.ErrInvalid)
-				return
-			}
-			list, err := store.AssignProject(r.Context(), *in.ProjectID, in.Tasks)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, http.StatusOK, list)
-		})
-		get := func(w http.ResponseWriter, r *http.Request) {
-			t, err := store.Get(r.Context(), chi.URLParam(r, "id"))
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, t)
+		if m == modeWeb {
+			r.Get("/session", auth.signIn)
 		}
-		r.Get("/tasks/{id}", get)
-		r.Get("/tasks/{id}/context", func(w http.ResponseWriter, r *http.Request) {
-			current, err := store.GetContext(r.Context(), chi.URLParam(r, "id"))
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, current)
-		})
-		r.Post("/tasks/{id}/restore", func(w http.ResponseWriter, r *http.Request) {
-			var in struct {
-				Version int `json:"version"`
-			}
-			if !decode(w, r, &in) {
-				return
-			}
-			t, err := store.Restore(r.Context(), chi.URLParam(r, "id"), in.Version)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, t)
-		})
-		r.Post("/tasks/{id}/actions", func(w http.ResponseWriter, r *http.Request) {
-			var a tasks.Action
-			if !decode(w, r, &a) {
-				return
-			}
-			t, err := store.Act(r.Context(), chi.URLParam(r, "id"), a)
-			if err != nil {
-				fail(w, err)
-				return
-			}
-			write(w, 200, t)
+		r.Group(func(r chi.Router) {
+			r.Use(auth.middleware)
+			protectedRoutes(r, store, m, auth)
 		})
 	}
 	r.Route("/api", api)

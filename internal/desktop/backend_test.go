@@ -50,7 +50,13 @@ func TestNativeWindowAndAgentSharePersistentStore(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &task); err != nil {
 		t.Fatal(err)
 	}
-	response, err := http.Get(b.APIURL() + "/tasks/" + task.ID)
+	agentHTTP := agentClient(t, b)
+	if response, err := http.Get(b.APIURL() + "/tasks/" + task.ID); err != nil || response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("Agent API accepted a request without a token: %v", err)
+	} else {
+		response.Body.Close()
+	}
+	response, err := agentHTTP.Get(b.APIURL() + "/tasks/" + task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +66,7 @@ func TestNativeWindowAndAgentSharePersistentStore(t *testing.T) {
 	if err != nil || response.StatusCode != 200 || agentTask.Title != task.Title {
 		t.Fatalf("Agent cannot see native task: %+v, %v", agentTask, err)
 	}
-	response, err = http.Post(b.APIURL()+"/tasks/"+task.ID+"/actions", "application/json", strings.NewReader(`{"op":"complete_task","version":1}`))
+	response, err = agentHTTP.Post(b.APIURL()+"/tasks/"+task.ID+"/actions", "application/json", strings.NewReader(`{"op":"complete_task","version":1}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +324,8 @@ func TestSyncWakesAfterDesktopAndAgentWrites(t *testing.T) {
 	expectPush("Desktop write")
 	waitForStatus(syncclient.StatusSynced)
 
-	response, err := http.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Agent write"}`))
+	agentHTTP := agentClient(t, backend)
+	response, err := agentHTTP.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Agent write"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,7 +347,7 @@ func TestSyncWakesAfterDesktopAndAgentWrites(t *testing.T) {
 	}
 
 	rejectPull.Store(false)
-	response, err = http.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Conflicting write"}`))
+	response, err = agentHTTP.Post(backend.APIURL()+"/tasks", "application/json", strings.NewReader(`{"title":"Conflicting write"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

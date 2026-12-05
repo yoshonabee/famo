@@ -15,11 +15,10 @@ test('匯出資料可選擇格式與最近刪除，並下載 JSON 與 CSV', asyn
   page,
   request,
 }) => {
-  const origin = 'http://127.0.0.1:8788'
   const project = await (
-    await request.post(`${origin}/api/projects`, { data: { name: '匯出測試' } })
+    await request.post(`/api/projects`, { data: { name: '匯出測試' } })
   ).json()
-  const created = await request.post(`${origin}/api/tasks`, {
+  const created = await request.post(`/api/tasks`, {
     data: {
       title: '=SUM(1,1) 匯出，含"引號"',
       description: '第一行\n第二行',
@@ -30,11 +29,11 @@ test('匯出資料可選擇格式與最近刪除，並下載 JSON 與 CSV', asyn
   })
   expect(created.ok()).toBe(true)
   const doomed = await (
-    await request.post(`${origin}/api/tasks`, {
+    await request.post(`/api/tasks`, {
       data: { title: '已刪除的匯出任務' },
     })
   ).json()
-  await request.post(`${origin}/api/tasks/${doomed.id}/actions`, {
+  await request.post(`/api/tasks/${doomed.id}/actions`, {
     data: { op: 'delete_item', version: doomed.version },
   })
 
