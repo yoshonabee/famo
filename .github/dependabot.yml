@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-dependencies:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web-dependencies:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /sync
+    schedule:
+      interval: weekly
+    groups:
+      sync-dependencies:
+        patterns: ['*']
+  - package-ecosystem: swift
+    directory: /apple/FamoKit
+    schedule:
+      interval: weekly
+    groups:
+      swift-dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']

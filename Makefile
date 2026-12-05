@@ -24,6 +24,7 @@ deploy-sync:
 	cd sync && npx wrangler deploy --config wrangler.local.jsonc
 test:
 	go test -race ./...
+	node apple/scripts/generate-strings.mjs --check
 	cd web && npm run build
 clean:
 	rm -rf bin web/dist/assets web/dist/index.html

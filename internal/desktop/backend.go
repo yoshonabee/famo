@@ -241,6 +241,10 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 
 	collections := status.Collections
 	details.UnsyncedCount = status.Pending
+	details.ConflictCount = len(status.Conflicts)
+	if collections != nil && collections.Conflict != nil {
+		details.ConflictCount++
+	}
 	if collections != nil && collections.Pending {
 		details.UnsyncedCount++
 	}
@@ -261,7 +265,7 @@ func (b *Backend) observeSyncWrites(next http.Handler) http.Handler {
 		path := strings.TrimPrefix(r.URL.Path, "/api/")
 		path = strings.TrimPrefix(path, "/")
 		first, _, _ := strings.Cut(path, "/")
-		if r.Method != http.MethodPost || (first != "tasks" && first != "projects" && first != "boards") {
+		if r.Method != http.MethodPost || (first != "tasks" && first != "projects" && first != "boards" && first != "sync") {
 			next.ServeHTTP(w, r)
 			return
 		}

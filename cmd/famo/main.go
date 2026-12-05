@@ -49,6 +49,14 @@ func main() {
 		}
 		return
 	}
+	for command, run := range map[string]func(context.Context, []string, io.Writer) error{"export": runExport, "import": runImport} {
+		if len(os.Args) > 1 && os.Args[1] == command {
+			if err := run(ctx, os.Args[2:], os.Stdout); err != nil && !errors.Is(err, flag.ErrHelp) {
+				log.Fatal(err)
+			}
+			return
+		}
+	}
 	addr := flag.String("addr", "127.0.0.1:8787", "本機監聽位址")
 	data := flag.String("db", "data/famo.db", "SQLite 檔案位置")
 	allowRemote := flag.Bool("allow-remote", false, "Allow -addr to listen on a non-loopback address")
