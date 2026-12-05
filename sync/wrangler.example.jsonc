@@ -44,6 +44,9 @@
   ],
   "vars": {
     "MIN_WEB_PROTOCOL": "0",
+    // access (Cloudflare Access, the default), bearer (a token verifier
+    // Worker, see docs/sync.md) or local (loopback test mode).
+    "AUTH_MODE": "access",
     "ACCESS_HOST": "sync.example.com",
     "ACCESS_ISSUER": "https://your-team.cloudflareaccess.com",
     "ACCESS_AUDIENCE": "replace-with-access-application-aud",

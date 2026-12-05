@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Reference token verifier for AUTH_MODE=bearer. The sync Worker reaches it
+  // only through a Service Binding, so it has no route or public URL.
+  // Store the token list as a secret, never in this file:
+  //   npx wrangler secret put SYNC_TOKENS --config wrangler.verifier.example.jsonc
+  "name": "famo-sync-verifier",
+  "main": "verifier/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false
+}

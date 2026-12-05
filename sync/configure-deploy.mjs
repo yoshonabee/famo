@@ -76,6 +76,7 @@ if (process.env.FAMO_D1_DATABASE_NAME) {
 }
 config.vars = {
   MIN_WEB_PROTOCOL: minimumWebProtocol,
+  AUTH_MODE: 'access',
   ACCESS_HOST: host,
   ACCESS_ISSUER: process.env.FAMO_ACCESS_ISSUER,
   ACCESS_AUDIENCE: process.env.FAMO_ACCESS_AUDIENCE,
