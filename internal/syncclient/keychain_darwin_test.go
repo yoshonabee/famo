@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin && cgo
 
 package syncclient
 
@@ -10,7 +10,14 @@ import (
 	"testing"
 )
 
+// Touches the real login Keychain (test-only service name) and may show
+// Keychain prompts, so it only runs on request:
+//
+//	FAMO_KEYCHAIN_TEST=1 go test ./internal/syncclient -run Keychain
 func TestKeychainRoundTripAndLegacyMigration(t *testing.T) {
+	if os.Getenv("FAMO_KEYCHAIN_TEST") != "1" {
+		t.Skip("set FAMO_KEYCHAIN_TEST=1 to run the Keychain integration test")
+	}
 	service := fmt.Sprintf("Famo Test %d", os.Getpid())
 	const account = "famo-test"
 	t.Cleanup(func() { _ = keychainDelete(service, account) })

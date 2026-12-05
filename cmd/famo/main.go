@@ -30,7 +30,7 @@ func checkListenAddr(addr string, allowRemote bool, warn io.Writer) error {
 	if !allowRemote {
 		return fmt.Errorf("refusing to listen on non-loopback address %q; use a loopback IP such as 127.0.0.1:8787, or pass -allow-remote to opt in", addr)
 	}
-	fmt.Fprintf(warn, "WARNING: listening on non-loopback address %q (-allow-remote). Famo has no authentication; anyone who can reach this address can read and change your data. Requests whose Host header is not a loopback name are still rejected.\n", addr)
+	fmt.Fprintf(warn, "WARNING: listening on non-loopback address %q (-allow-remote). Famo has no authentication. Requests whose Host header is not a loopback name are always rejected, so remote access requires a reverse proxy or tunnel that rewrites the Host header to a loopback name; anyone who can reach that proxy can read and change your data.\n", addr)
 	return nil
 }
 
