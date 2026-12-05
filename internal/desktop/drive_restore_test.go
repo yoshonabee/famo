@@ -496,3 +496,37 @@ func TestDriveRestoreUpgradesOlderSchema(t *testing.T) {
 		t.Fatalf("schema version after restore = %d, %v", version, err)
 	}
 }
+
+func TestStartRemovesOnlyStaleRestoreTempFiles(t *testing.T) {
+	dir := t.TempDir()
+	old := time.Now().Add(-2 * time.Hour)
+	touch := func(name string, mtime time.Time) {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{".famo-restore-old.db", ".famo-restore-old.db-wal", ".famo-restore-old.db-shm"} {
+		touch(name, old)
+	}
+	touch(".famo-restore-fresh.db", time.Now().Add(-5*time.Minute))
+	touch("famo-before-restore-20200101-000000.db", old)
+	touch("notes.db", old)
+	b, err := Start(Config{DBPath: filepath.Join(dir, "famo.db")}, fstest.MapFS{"index.html": {Data: []byte("x")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	for name, want := range map[string]bool{
+		".famo-restore-old.db": false, ".famo-restore-old.db-wal": false, ".famo-restore-old.db-shm": false,
+		".famo-restore-fresh.db": true, "famo-before-restore-20200101-000000.db": true, "notes.db": true,
+	} {
+		_, err := os.Stat(filepath.Join(dir, name))
+		if (err == nil) != want {
+			t.Fatalf("%s exists = %v, want %v", name, err == nil, want)
+		}
+	}
+}

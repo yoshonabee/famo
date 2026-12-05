@@ -271,3 +271,27 @@ func copyToTemp(source, dir string) (string, error) {
 	}
 	return file.Name(), nil
 }
+
+const staleRestoreAge = time.Hour
+
+// removeStaleRestoreFiles deletes temporary downloads left by an interrupted
+// restore. Safety copies are never matched and are kept until the user
+// deletes them.
+func removeStaleRestoreFiles(dbPath string, now time.Time) {
+	dir := filepath.Dir(dbPath)
+	matches, err := filepath.Glob(filepath.Join(dir, ".famo-restore-*.db"))
+	if err != nil {
+		return
+	}
+	for _, path := range matches {
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() || now.Sub(info.ModTime()) < staleRestoreAge {
+			continue
+		}
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			if err := os.Remove(path + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+				log.Printf("無法清除過期的還原暫存檔 %s：%v", path+suffix, err)
+			}
+		}
+	}
+}

@@ -116,6 +116,7 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	removeStaleRestoreFiles(cfg.DBPath, time.Now())
 	b := &Backend{
 		dbPath: cfg.DBPath, cfg: cfg, assets: assets, syncActivity: syncclient.NewActivity(5 * time.Minute),
 		apiAddr: cfg.APIAddr, apiInfoPath: cfg.APIInfoPath,
