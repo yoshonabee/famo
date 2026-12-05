@@ -66,10 +66,16 @@ export function syncAllowed(
   return allowed && (until === null || until > now)
 }
 
+/** Formats epoch milliseconds as an ISO 8601 UTC time, like other protocol times. */
+export function isoTime(milliseconds: number): string {
+  return new Date(milliseconds).toISOString().replace('.000Z', 'Z')
+}
+
+// The verifier reports times in milliseconds; the HTTP body uses ISO 8601.
 export function syncNotAllowed(capability: SyncCapability) {
   return {
     error: 'Sync is not allowed for this account',
     code: 'sync_not_allowed',
-    until: capability.until,
+    until: capability.until === null ? null : isoTime(capability.until),
   } as const
 }

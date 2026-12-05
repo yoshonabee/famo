@@ -107,7 +107,7 @@ interface TokenVerifier {
 ```
 
 - `verify` 回傳 `null` 代表不接受這個 token（不存在、已過期或已撤銷），Worker 回傳 HTTP 401 `invalid_token` 和 `WWW-Authenticate` 標頭。缺少 `Authorization` 或格式不符時也回傳 401。
-- `sync.allowed` 為 false，或 `until` 已過時，`push`、`push-batch`、`pull`、`collections` 和 WebSocket 握手都回傳 HTTP 403 `{code:"sync_not_allowed",until}`。
+- `sync.allowed` 為 false，或 `until` 已過時，`push`、`push-batch`、`pull`、`collections` 和 WebSocket 握手都回傳 HTTP 403 `{code:"sync_not_allowed",until}`。RPC 以 epoch 毫秒傳遞時間，HTTP 回應的 `until` 則和協定中其他時間一樣使用 ISO 8601 UTC 字串，例如 `"2027-01-01T00:00:00Z"`，沒有期限時為 `null`。
 - `verify` 丟出錯誤、超過 5 秒未回應、回傳格式不符，或部署沒有 `TOKEN_VERIFIER` binding 時，Worker 回傳 HTTP 503 `auth_unavailable` 並附上 `Retry-After`，不會放行請求。
 - 每個請求都會呼叫一次 `verify`，Worker 不快取結果，所以驗證服務撤銷 token 後，下一個 HTTP 請求就會被拒絕。已建立的 WebSocket 可以用下文的 `SyncAdmin.disconnect` 立即中斷。
 - `X-Famo-Sync-Account` 仍只用來核對帳號，不能用來選擇帳號。
@@ -150,6 +150,8 @@ interface TokenVerifier {
 本機可以同時啟動兩個 Wrangler 程序測試，`wrangler dev` 會自動連接兩者的 Service Binding。驗證器的 secret 用 `--env-file` 傳入，同步 Worker 使用另一份把 `AUTH_MODE` 設為 `bearer`、加入上述 `services` 的設定檔。Mac 同步程序在 loopback 網址上會把 `FAMO_SYNC_LOCAL_TOKEN` 當作 bearer token 送出，所以可用同一個 token 測試。
 
 ## 管理入口 SyncAdmin
+
+升級到含 bearer 模式與 `SyncAdmin` 的版本時，先套用 D1 migration `0004_task_sequence_index.sql` 再部署 Worker。它為 `sync_tasks.sequence` 建立索引，刪除變更紀錄時的外鍵檢查不必掃描所有任務，壓縮和 `deleteAll` 在資料量大時才不會變慢。
 
 Worker 另外匯出 `SyncAdmin` RPC 入口，給同一個 Cloudflare 帳號中的其他 Worker 透過 Service Binding 呼叫。它沒有 HTTP 路由，無法從網路存取：
 
@@ -259,5 +261,5 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 - `POST /api/sync/push-batch` 接收 `{operations:[...]}`，一次提交多筆上述操作。批次內的任務 ID 和操作 ID 各自必須唯一。整批成功時，按原請求順序回傳 `{changes:[...]}`，完整重送會取得原本的結果。版本衝突或只有部分操作已有紀錄時，整批回傳 HTTP 409。請求上限為 2,000,000 位元組，單筆任務仍適用 1.5 MiB 上限。 [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)
 - `GET /api/sync/pull?after=0` 依序回傳 `{changes,cursor,has_more}`，下一頁從回傳的 cursor 繼續。通常單頁最多 20 筆。網頁首次載入或重整時用 `limit=1000` 批次拉取任務異動，後續的增量同步沿用預設值。API 接受 1 到 1,000 的整數 `limit`，每頁仍最多回傳 4 MiB 的任務內容。Projects 和 Boards 另走 `/collections`。刪除以包含 `deleted_at` 的任務快照傳送，清空欄位代表還原。
 - `GET /api/sync/collections` 讀取 `{version,projects,boards}`。用 `POST` 送出 `{operation_id,base_version,projects,boards}` 原子更新集合，衝突回傳 `409 {current}`，重送同一操作會得到原始回應。
-- 錯誤回應包含 `error` 說明，協定錯誤另有 `code`：HTTP 422 `limit_exceeded` 附 `field` 與 `limit`；HTTP 422 `quota_exceeded` 附 `quota`（`tasks`、`projects`、`boards`、`stored_bytes`）與 `limit`；HTTP 429 `rate_limited` 附 `Retry-After` 標頭；`pull` 的 HTTP 410 `resync_required` 附 `horizon`。Bearer 模式另有 HTTP 401 `invalid_token`、HTTP 403 `sync_not_allowed`（附 `until`）和 HTTP 503 `auth_unavailable`（附 `Retry-After`），見[驗證模式](#bearer-模式)。Access 和本機模式拒絕身分時維持 HTTP 403 `{error:"Access denied"}`。欄位檢查在大小檢查之前，請求本體超過上限時仍回傳 413。
+- 錯誤回應包含 `error` 說明，協定錯誤另有 `code`：HTTP 422 `limit_exceeded` 附 `field` 與 `limit`；HTTP 422 `quota_exceeded` 附 `quota`（`tasks`、`projects`、`boards`、`stored_bytes`）與 `limit`；HTTP 429 `rate_limited` 附 `Retry-After` 標頭；`pull` 的 HTTP 410 `resync_required` 附 `horizon`。Bearer 模式另有 HTTP 401 `invalid_token`、HTTP 403 `sync_not_allowed`（附 ISO 8601 UTC 的 `until` 或 `null`）和 HTTP 503 `auth_unavailable`（附 `Retry-After`），見[驗證模式](#bearer-模式)。Access 和本機模式拒絕身分時維持 HTTP 403 `{error:"Access denied"}`。欄位檢查在大小檢查之前，請求本體超過上限時仍回傳 413。
 - `X-Famo-Sync-Account` 可用來核對伺服器解析的內部帳號。Go 與 TypeScript 的共用案例見 [protocol-v1.json](../sync/protocol-v1.json)，其中 `limits` 是欄位上限，`limit_cases` 是兩端都必須通過的邊界案例，`errors` 列出各錯誤的範例回應，`auth_cases` 列出 bearer 模式下驗證服務的各種回應應對應的 HTTP 結果。

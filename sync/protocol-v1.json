@@ -283,7 +283,7 @@
       "body": {
         "error": "Sync is not allowed for this account",
         "code": "sync_not_allowed",
-        "until": 1798761600000
+        "until": "2027-01-01T00:00:00Z"
       }
     },
     "auth_unavailable": {
@@ -313,7 +313,7 @@
       "verify": {
         "sync": {
           "allowed": true,
-          "until_offset_ms": 3600000
+          "until": "2999-01-01T00:00:00Z"
         }
       },
       "status": 200
@@ -327,29 +327,32 @@
         }
       },
       "status": 403,
-      "code": "sync_not_allowed"
+      "code": "sync_not_allowed",
+      "until": null
     },
     {
       "name": "sync not allowed with a later time",
       "verify": {
         "sync": {
           "allowed": false,
-          "until_offset_ms": 3600000
+          "until": "2999-01-01T00:00:00Z"
         }
       },
       "status": 403,
-      "code": "sync_not_allowed"
+      "code": "sync_not_allowed",
+      "until": "2999-01-01T00:00:00Z"
     },
     {
       "name": "sync allowance has ended",
       "verify": {
         "sync": {
           "allowed": true,
-          "until_offset_ms": -1000
+          "until": "2020-01-01T00:00:00Z"
         }
       },
       "status": 403,
-      "code": "sync_not_allowed"
+      "code": "sync_not_allowed",
+      "until": "2020-01-01T00:00:00Z"
     },
     {
       "name": "token has expired",

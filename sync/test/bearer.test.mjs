@@ -33,7 +33,6 @@ test('the shared auth cases map verifier results to responses', async (t) => {
   const { client, db } = await startBearer(t, { tokens })
   for (const [index, authCase] of fixture.auth_cases.entries()) {
     const call = client(`case-${index}`)
-    const started = Date.now()
     const requests = [
       () => call('/api/sync/pull?after=0'),
       () => call('/api/sync/collections'),
@@ -73,13 +72,10 @@ test('the shared auth cases map verifier results to responses', async (t) => {
           response.headers.get('X-Famo-Sync-Account'),
           `account-case-${index}`,
         )
-        const offset = authCase.verify.sync.until_offset_ms
-        if (offset === undefined) assert.equal(body.until, null)
-        else
-          assert.ok(
-            body.until >= started + offset && body.until <= Date.now() + offset,
-          )
-        await expectError(response, 'sync_not_allowed', { until: body.until })
+        // until is an ISO 8601 UTC time, like every protocol time.
+        await expectError(response, 'sync_not_allowed', {
+          until: authCase.until,
+        })
       } else {
         assert.equal(response.headers.get('X-Famo-Sync-Account'), null)
         await expectError(response, authCase.code)
@@ -223,9 +219,7 @@ test('the reference verifier accepts tokens listed by SHA-256 in its secret', as
   await expectError(
     await client('ended-token')('/api/sync/pull'),
     'sync_not_allowed',
-    {
-      until: Date.parse('2020-01-01T00:00:00Z'),
-    },
+    { until: '2020-01-01T00:00:00Z' },
   )
   await expectError(
     await client('other-token')('/api/sync/pull'),

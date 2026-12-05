@@ -10,7 +10,12 @@ export const fixture = JSON.parse(
   await readFile(new URL('../protocol-v1.json', import.meta.url), 'utf8'),
 )
 export const migrations = await Promise.all(
-  ['0001_sync.sql', '0002_collections.sql', '0003_limits.sql'].map((file) =>
+  [
+    '0001_sync.sql',
+    '0002_collections.sql',
+    '0003_limits.sql',
+    '0004_task_sequence_index.sql',
+  ].map((file) =>
     readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'),
   ),
 )
@@ -166,8 +171,8 @@ export const {
 })
 
 // A token verifier for tests. TOKENS maps each token to the verify result:
-// null, "throw", or overrides of a default identity whose times are given as
-// offsets from the moment of the call.
+// null, "throw", or overrides of a default identity. Times are offsets from
+// the moment of the call, or an ISO 8601 `sync.until`.
 const fakeVerifier = `
 import { WorkerEntrypoint } from 'cloudflare:workers'
 export class FakeVerifier extends WorkerEntrypoint {
@@ -188,6 +193,10 @@ export class FakeVerifier extends WorkerEntrypoint {
         allowed: true,
         until: until_offset_ms === undefined ? null : now + until_offset_ms,
         ...capability,
+        // Shared cases give until as ISO 8601; the RPC carries milliseconds.
+        ...(typeof capability.until === 'string'
+          ? { until: Date.parse(capability.until) }
+          : {}),
       },
     }
   }
