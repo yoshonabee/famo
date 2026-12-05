@@ -177,8 +177,72 @@ public enum L10n {
   public static var `general`: String { tr("general", "General") }
   public static var `globalSearchHelp`: String { tr("globalSearchHelp", "Search all tasks by title or notes.") }
   public static func `hexColorFor`(_ p1: Any) -> String { tr("hexColorFor", "%1$@ hex color", p1) }
+  public static var `importAlreadyImported`: String { tr("importAlreadyImported", "Already imported") }
+  public static var `importBack`: String { tr("importBack", "Back") }
+  public static var `importChooseFiles`: String { tr("importChooseFiles", "Choose CSV files") }
+  public static var `importColDate`: String { tr("importColDate", "Date") }
+  public static var `importColDetails`: String { tr("importColDetails", "Description and links") }
+  public static var `importColFile`: String { tr("importColFile", "File") }
+  public static var `importColProject`: String { tr("importColProject", "Project") }
+  public static var `importColTasks`: String { tr("importColTasks", "Tasks") }
+  public static var `importColTitle`: String { tr("importColTitle", "Title") }
+  public static var `importColWarnings`: String { tr("importColWarnings", "Warnings") }
+  public static func `importConfirm`(_ p1: Any) -> String { tr("importConfirm", "Import %1$@ tasks", p1) }
+  public static var `importDialogDescription`: String { tr("importDialogDescription", "Choose CSV files exported from Todoist, review the preview, then import.") }
+  public static var `importDone`: String { tr("importDone", "Import complete") }
+  public static var `importDoneButton`: String { tr("importDoneButton", "Done") }
+  public static var `importErrorNotTodoist`: String { tr("importErrorNotTodoist", "Not a Todoist CSV export (missing the TYPE and CONTENT columns)") }
+  public static var `importErrorNotUtf8`: String { tr("importErrorNotUtf8", "The file is not UTF-8 encoded") }
+  public static func `importErrorTooLarge`(_ p1: Any) -> String { tr("importErrorTooLarge", "The file is larger than %1$@ MiB", p1) }
+  public static var `importErrorTooManyMalformed`: String { tr("importErrorTooManyMalformed", "Too many rows could not be read") }
+  public static func `importErrorTooManyRows`(_ p1: Any) -> String { tr("importErrorTooManyRows", "The file has more than %1$@ rows", p1) }
+  public static var `importErrorUnknown`: String { tr("importErrorUnknown", "This file cannot be imported") }
+  public static var `importFiles`: String { tr("importFiles", "CSV files") }
+  public static var `importFilesHeading`: String { tr("importFilesHeading", "Files") }
+  public static func `importFilesHint`(_ p1: Any, _ p2: Any) -> String { tr("importFilesHint", "Up to %1$@ files, %2$@ MiB each.", p1, p2) }
+  public static var `importFixFiles`: String { tr("importFixFiles", "Remove the files with problems, then preview again.") }
+  public static var `importFromTodoist`: String { tr("importFromTodoist", "Import from Todoist") }
+  public static func `importLinkCount`(_ p1: Any) -> String { tr("importLinkCount", "%1$@ links", p1) }
+  public static var `importNewProjectName`: String { tr("importNewProjectName", "New Project name") }
+  public static var `importNoFiles`: String { tr("importNoFiles", "No files selected") }
+  public static var `importNothingNew`: String { tr("importNothingNew", "No new tasks to import") }
+  public static var `importPreview`: String { tr("importPreview", "Preview") }
+  public static var `importPreviewHeading`: String { tr("importPreviewHeading", "Preview") }
+  public static var `importPreviewing`: String { tr("importPreviewing", "Reading…") }
+  public static func `importProjectCreated`(_ p1: Any) -> String { tr("importProjectCreated", "Will create: %1$@", p1) }
+  public static func `importProjectsCreated`(_ p1: Any) -> String { tr("importProjectsCreated", "Created Projects: %1$@", p1) }
+  public static func `importReadFailed`(_ p1: Any) -> String { tr("importReadFailed", "Could not read %1$@", p1) }
+  public static func `importRemoveFile`(_ p1: Any) -> String { tr("importRemoveFile", "Remove %1$@", p1) }
+  public static func `importResult`(_ p1: Any, _ p2: Any) -> String { tr("importResult", "Imported %1$@ tasks and skipped %2$@ already imported.", p1, p2) }
+  public static func `importRow`(_ p1: Any) -> String { tr("importRow", "row %1$@", p1) }
+  public static func `importSample`(_ p1: Any) -> String { tr("importSample", "First %1$@ tasks", p1) }
+  public static var `importSections`: String { tr("importSections", "Todoist sections") }
+  public static var `importSectionsDescription`: String { tr("importSectionsDescription", "Add to the description") }
+  public static var `importSectionsPrefix`: String { tr("importSectionsPrefix", "Prefix the task title") }
+  public static var `importSectionsSkip`: String { tr("importSectionsSkip", "Do not import sections") }
+  public static var `importTargetExisting`: String { tr("importTargetExisting", "An existing Project") }
+  public static var `importTargetFile`: String { tr("importTargetFile", "One Project per file, named after the file") }
+  public static var `importTargetNew`: String { tr("importTargetNew", "A new Project") }
+  public static var `importTargetProject`: String { tr("importTargetProject", "Target Project") }
   public static var `importTheme`: String { tr("importTheme", "Import theme") }
   public static var `importThemeFile`: String { tr("importThemeFile", "Import theme file") }
+  public static var `importTodoistCardDescription`: String { tr("importTodoistCardDescription", "Export a project from Todoist as CSV, then bring its tasks into Famo here. Importing the same file again does not create duplicates.") }
+  public static func `importTooManyFiles`(_ p1: Any) -> String { tr("importTooManyFiles", "Select up to %1$@ files", p1) }
+  public static func `importTotals`(_ p1: Any, _ p2: Any) -> String { tr("importTotals", "%1$@ new, %2$@ already imported and skipped.", p1, p2) }
+  public static func `importWarningBadIndent`(_ p1: Any) -> String { tr("importWarningBadIndent", "Invalid indent “%1$@”; treated as a top-level task", p1) }
+  public static func `importWarningBadPriority`(_ p1: Any) -> String { tr("importWarningBadPriority", "Invalid priority “%1$@”; ignored", p1) }
+  public static func `importWarningDateText`(_ p1: Any) -> String { tr("importWarningDateText", "Could not convert the date “%1$@”; saved in the description", p1) }
+  public static func `importWarningDescriptionTruncated`(_ p1: Any) -> String { tr("importWarningDescriptionTruncated", "Description too long; shortened: %1$@", p1) }
+  public static var `importWarningEmptyTitle`: String { tr("importWarningEmptyTitle", "Task without a name; skipped") }
+  public static func `importWarningLinkTooLong`(_ p1: Any) -> String { tr("importWarningLinkTooLong", "Link URL too long; skipped it: %1$@", p1) }
+  public static func `importWarningLinksTruncated`(_ p1: Any) -> String { tr("importWarningLinksTruncated", "Too many links; kept the first 100: %1$@", p1) }
+  public static var `importWarningMalformed`: String { tr("importWarningMalformed", "Could not read this row; skipped") }
+  public static func `importWarningOrphanNote`(_ p1: Any) -> String { tr("importWarningOrphanNote", "Note without a task skipped: %1$@", p1) }
+  public static func `importWarningTitleTruncated`(_ p1: Any) -> String { tr("importWarningTitleTruncated", "Title too long; shortened, with the full title in the description: %1$@", p1) }
+  public static func `importWarningUnknownType`(_ p1: Any) -> String { tr("importWarningUnknownType", "Unknown row type “%1$@”; skipped", p1) }
+  public static func `importWarnings`(_ p1: Any) -> String { tr("importWarnings", "Warnings (%1$@)", p1) }
+  public static func `importWarningsTruncated`(_ p1: Any) -> String { tr("importWarningsTruncated", "Showing the first %1$@ warnings.", p1) }
+  public static var `importing`: String { tr("importing", "Importing…") }
   public static func `incompleteTasksForDate`(_ p1: Any) -> String { tr("incompleteTasksForDate", "Incomplete tasks for %1$@", p1) }
   public static var `inlineConflict`: String { tr("inlineConflict", "This task has changed. Your draft is saved here while you review the latest version.") }
   public static var `installCli`: String { tr("installCli", "Install CLI") }
