@@ -100,6 +100,7 @@ public enum L10n {
   public static var `dangerColor`: String { tr("dangerColor", "Danger color") }
   public static var `dark`: String { tr("dark", "Dark") }
   public static var `darkThemes`: String { tr("darkThemes", "Dark themes") }
+  public static var `dataExported`: String { tr("dataExported", "Data exported.") }
   public static var `dateConflict`: String { tr("dateConflict", "This task has changed. Your date choice is still here. Load the latest date and choose again.") }
   public static var `dateNavigation`: String { tr("dateNavigation", "Date navigation") }
   public static var `datedTasks`: String { tr("datedTasks", "Tasks by date") }
@@ -130,6 +131,17 @@ public enum L10n {
   public static var `draftConflict`: String { tr("draftConflict", "This task has changed. Your draft is still here.") }
   public static func `dragTask`(_ p1: Any) -> String { tr("dragTask", "Drag to reorder %1$@", p1) }
   public static var `dragToReorder`: String { tr("dragToReorder", "Drag to reorder") }
+  public static var `driveBackup`: String { tr("driveBackup", "Google Drive backup") }
+  public static var `driveBackupAuthorizing`: String { tr("driveBackupAuthorizing", "After choosing the file, finish Google authorization in your browser.") }
+  public static var `driveBackupChooseClient`: String { tr("driveBackupChooseClient", "Choose OAuth client JSON") }
+  public static var `driveBackupDescription`: String { tr("driveBackupDescription", "Save a snapshot of your tasks and local database settings to My Drive.") }
+  public static var `driveBackupDisconnect`: String { tr("driveBackupDisconnect", "Remove local authorization") }
+  public static var `driveBackupDone`: String { tr("driveBackupDone", "Backed up to Google Drive.") }
+  public static var `driveBackupNow`: String { tr("driveBackupNow", "Back up now") }
+  public static var `driveBackupReauthorize`: String { tr("driveBackupReauthorize", "Reauthorize") }
+  public static var `driveBackupSetup`: String { tr("driveBackupSetup", "To get started, enable the Drive API in Google Cloud and download a Desktop app OAuth client JSON.") }
+  public static var `driveBackupSetupLink`: String { tr("driveBackupSetupLink", "View Google setup instructions") }
+  public static var `driveBackupUploading`: String { tr("driveBackupUploading", "Creating and uploading the SQLite backup…") }
   public static var `duplicateThemeName`: String { tr("duplicateThemeName", "That theme name is already in use. Choose a different name.") }
   public static var `earlierTaskList`: String { tr("earlierTaskList", "Earlier incomplete tasks") }
   public static func `earlierTasksCount`(_ p1: Any) -> String { tr("earlierTasksCount", "Earlier incomplete (%1$@)", p1) }
@@ -146,7 +158,17 @@ public enum L10n {
   public static var `enterToAdd`: String { tr("enterToAdd", "Press Enter to add") }
   public static var `exportCurrentTheme`: String { tr("exportCurrentTheme", "Export current theme") }
   public static var `exportCustomThemes`: String { tr("exportCustomThemes", "Export all custom themes") }
+  public static var `exportData`: String { tr("exportData", "Export data…") }
+  public static var `exportDataDescription`: String { tr("exportDataDescription", "Export your local tasks, Projects, Boards, and settings to a file. JSON is a complete backup that another Famo can import; CSV contains only tasks and opens in Excel or Google Sheets.") }
+  public static var `exportDataFormat`: String { tr("exportDataFormat", "Format") }
+  public static var `exportDataPrivacy`: String { tr("exportDataPrivacy", "The file has no sync settings or credentials, but it contains your task content and local folder paths. Keep it safe.") }
+  public static var `exportDataSubmit`: String { tr("exportDataSubmit", "Export") }
+  public static var `exportDataTitle`: String { tr("exportDataTitle", "Export data") }
   public static func `exportFailed`(_ p1: Any) -> String { tr("exportFailed", "Export failed: %1$@", p1) }
+  public static var `exportFormatCsv`: String { tr("exportFormatCsv", "CSV: tasks only, for spreadsheets") }
+  public static var `exportFormatJson`: String { tr("exportFormatJson", "JSON: complete data, can be re-imported") }
+  public static var `exportIncludeDeleted`: String { tr("exportIncludeDeleted", "Include Recently Deleted tasks") }
+  public static var `exportingData`: String { tr("exportingData", "Exporting…") }
   public static var `filterProjects`: String { tr("filterProjects", "Filter Projects") }
   public static var `followSystem`: String { tr("followSystem", "Follow system") }
   public static var `followSystemDescription`: String { tr("followSystemDescription", "Use Moss in light mode and Midnight in dark mode.") }
