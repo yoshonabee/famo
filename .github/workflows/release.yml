@@ -104,9 +104,15 @@ jobs:
           echo "FAMO_CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
+      # Updates require a Developer ID build, so every update keeps the same
+      # Apple signing identity. The dry run uses its throwaway key anyway.
       - name: Configure software updates
         if: env.SPARKLE_ED_PRIVATE_KEY != ''
         run: |
+          if [ "$RELEASE" = true ] && [ -z "${SIGNING_KEYCHAIN:-}" ]; then
+            echo '::warning::SPARKLE_ED_PRIVATE_KEY is set but Developer ID signing is not configured; building with updates disabled.'
+            exit 0
+          fi
           public_key=$(printf '%s' "$SPARKLE_ED_PRIVATE_KEY" | sh scripts/sparkle-public-key.sh)
           if [ -n "$SPARKLE_ED_PUBLIC_KEY" ] && [ "$SPARKLE_ED_PUBLIC_KEY" != "$public_key" ]; then
             echo 'SPARKLE_ED_PUBLIC_KEY does not match SPARKLE_ED_PRIVATE_KEY.' >&2

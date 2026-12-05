@@ -18,6 +18,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	path = desktop.DefaultsPath(desktop.DatabasePathDefaultsKey, path)
 	if len(os.Args) > 1 && os.Args[1] == "sync" {
 		if err := syncclient.Command(context.Background(), os.Args[2:], os.Stdout, path); err != nil && !errors.Is(err, flag.ErrHelp) {
 			log.Fatal(err)
@@ -28,6 +29,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	infoPath = desktop.DefaultsPath(desktop.APIInfoPathDefaultsKey, infoPath)
 	db := flag.String("db", path, "SQLite 檔案位置")
 	addr := flag.String("addr", desktop.DefaultAPIAddr, "Agent API loopback 位址；port 0 自動分配，空字串停用")
 	apiInfo := flag.String("api-info", infoPath, "Agent API 位址檔案位置")

@@ -57,6 +57,9 @@ fi
 if [ -n "$feed_url" ]; then
   plist_set SUFeedURL string "$feed_url"
   plist_set SUPublicEDKey string "$public_key"
+  # Check automatically without Sparkle's permission prompt; users can turn
+  # this off in Settings.
+  plist_set SUEnableAutomaticChecks bool true
   if [ -n "${SPARKLE_DIR:-}" ]; then
     sparkle=$SPARKLE_DIR
   else

@@ -35,7 +35,7 @@ sh scripts/package-macos.sh   # 產生 bin/dist/Famo-1.2.0.zip 與 .dmg
 
 - App 選單出現「檢查更新…」，由 Sparkle 顯示檢查進度、更新說明與安裝畫面。
 - 「設定 → 一般 → 更新」顯示目前版本，可開關「自動檢查更新」，或立即檢查。這個偏好由 Sparkle 存在 App 的 user defaults。
-- 第二次啟動時，Sparkle 會詢問使用者是否允許自動檢查。
+- 啟用更新的建置會在 `Info.plist` 設定 `SUEnableAutomaticChecks`，預設自動檢查，Sparkle 不會另外詢問；使用者可在設定中關閉。
 
 未啟用更新的建置不會顯示選單項目，設定頁會說明此版本未設定自動更新。
 
@@ -49,7 +49,7 @@ Sparkle 只安裝 EdDSA 簽章符合 `SUPublicEDKey` 的更新檔。目前使用
 2. 有簽章憑證時以 Developer ID 簽署；否則使用 ad-hoc 簽章。
 3. 有簽章憑證與 App Store Connect API key 時，公證並 staple App，再公證並 staple dmg。
 4. 打包 `Famo-<版本>.zip`（更新用）與 `Famo-<版本>.dmg`（首次安裝用）。
-5. 有 Sparkle 私鑰時，產生已簽章的 `appcast.xml`。
+5. 同時有 Sparkle 私鑰與 Developer ID 簽章時，App 啟用自動更新，並產生已簽章的 `appcast.xml`。只有 Sparkle 私鑰時會略過更新並顯示警告。
 6. 建立 **草稿** GitHub Release，附上 zip、dmg、`appcast.xml` 與 `SHA256SUMS.txt`。
 
 修改發行流程相關檔案的 pull request 會執行 dry run：不使用任何 secrets，以臨時產生的金鑰跑完整流程，產物上傳為 workflow artifact，不建立 Release。
@@ -88,7 +88,7 @@ Sparkle 只安裝 EdDSA 簽章符合 `SUPublicEDKey` 的更新檔。目前使用
 | `SPARKLE_ED_PUBLIC_KEY` | variable | 選填，`generate_keys -p` 印出的公鑰；設定時 workflow 會確認與私鑰相符 | 更新 |
 | `UPDATE_FEED_URL` | variable | 選填，自訂 appcast 網址；未設定時使用 GitHub Releases 的 `latest` 網址 | 更新 |
 
-公證需要 Developer ID 簽章，因此只有 `.p12` 也設定時才會執行。只設定 Sparkle 私鑰時，會產生 ad-hoc 簽章但可自動更新的版本；首次安裝時 Gatekeeper 會擋下未公證的 App，使用者需要在 Finder 按右鍵選「打開」。
+公證與自動更新都需要 Developer ID 簽章，因此只有 `.p12` 也設定時才會執行。沒有 Developer ID 時，Release 只包含 ad-hoc 簽章、不含自動更新的 zip 與 dmg；首次安裝時 Gatekeeper 會擋下未公證的 App，使用者需要在 Finder 按右鍵選「打開」。要求 Developer ID 也確保每個可自動更新的版本都使用同一個 Apple 簽章身分。
 
 ### 一次性準備
 
@@ -118,6 +118,11 @@ Sparkle 只安裝 EdDSA 簽章符合 `SUPublicEDKey` 的更新檔。目前使用
 - Sparkle 版本固定在 `scripts/fetch-sparkle.sh`；升級時一併更新版本號與 SHA-256。
 - 不需要沙盒，因此建置時會移除 Sparkle 的 XPC services。
 
+## 之後可改進
+
+- appcast 目前只列出最新版本，也不產生 delta 更新；每次更新都下載完整 zip。之後可保留歷史 appcast，讓 `generate_appcast` 產生 delta。
+- 目前沒有 pre-release 更新頻道。之後可用 Sparkle channel 讓測試者收到 pre-release。
+
 ## 本機驗證更新流程
 
 不需要 Apple 憑證也能驗證更新流程。請使用另一個 bundle identifier 與臨時資料目錄，避免影響正在使用的 Famo：
@@ -125,5 +130,6 @@ Sparkle 只安裝 EdDSA 簽章符合 `SUPublicEDKey` 的更新檔。目前使用
 1. 在 repository 以外的臨時目錄產生一組臨時 Ed25519 金鑰，例如 `openssl genpkey -algorithm ed25519`，再取出 32 位元組的私鑰種子與公鑰，以 base64 編碼。`scripts/sparkle-public-key.sh` 可由私鑰算出公鑰。
 2. 以 `FAMO_BUNDLE_ID=<測試用 ID>`、`FAMO_UPDATE_FEED_URL=http://127.0.0.1:<port>/appcast.xml` 與臨時公鑰，分別建置 `FAMO_VERSION=0.0.1` 與 `0.0.2`，保留舊版的 App。
 3. 對新版執行 `scripts/package-macos.sh`，將 zip 放進一個目錄，執行 `generate_appcast --ed-key-file <私鑰檔> --download-url-prefix http://127.0.0.1:<port>/ <目錄>`，再以 `python3 -m http.server <port>` 提供該目錄。
-4. 以臨時資料開啟舊版：`open -n Famo.app --args -db <臨時目錄>/famo.db -api-info <臨時目錄>/agent-api.json -addr ''`，再從選單「檢查更新…」確認看到 0.0.2。
-5. Sparkle 的「安裝並重新開啟」會以預設參數重新開啟 App，改用預設資料目錄。若要驗證安裝而不重新開啟，可先執行 `defaults write <測試用 ID> SUAutomaticallyUpdate -bool YES`，讓 Sparkle 在背景下載，結束舊版 App 時安裝；之後確認 App 的 `CFBundleShortVersionString` 變成 0.0.2。
+4. 先讓測試用 App 固定使用臨時資料，這樣 Sparkle 重新開啟 App 後也不會改用預設資料：`defaults write <測試用 ID> FamoDatabasePath <臨時目錄>/famo.db`，以及 `defaults write <測試用 ID> FamoAPIInfoPath <臨時目錄>/agent-api.json`。
+5. 開啟舊版，從選單「檢查更新…」確認看到 0.0.2，再選擇安裝並重新開啟。也可執行 `defaults write <測試用 ID> SUAutomaticallyUpdate -bool YES`，讓 Sparkle 在背景下載，結束 App 時安裝。
+6. 確認 App 的 `CFBundleShortVersionString` 變成 0.0.2。完成後以 `defaults delete <測試用 ID>` 清除測試設定。

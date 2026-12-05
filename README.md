@@ -153,6 +153,15 @@ open bin/Famo.app --args -db /absolute/path/to/existing/famo.db
 
 啟動參數只在第一次啟動程序時生效。也可直接執行 `bin/Famo.app/Contents/MacOS/famo-desktop -db /absolute/path/famo.db`，在終端機查看訊息。
 
+啟動參數不會保留到下次開啟，例如自動更新後重新開啟。要讓某個 App（依 bundle identifier 區分）固定使用其他資料位置，可寫入 user defaults，設定後仍可用 `-db` 或 `-api-info` 覆寫：
+
+```sh
+defaults write <bundle-id> FamoDatabasePath /absolute/path/famo.db
+defaults write <bundle-id> FamoAPIInfoPath /absolute/path/agent-api.json
+```
+
+同步設定檔預設放在資料庫旁，因此也會跟著改變。
+
 桌面版的 Agent API 預設監聽 `127.0.0.1:0`，由作業系統直接分配空閒 port；雙擊開啟時不需要設定埠，也不會與原本的 8787 服務爭用。介面透過程序內部的 Wails asset server 存取資料，無須經過 TCP 埠。Agent API 與桌面視窗仍共用資料及版本檢查。
 
 實際位址在啟動時原子寫入固定的 `~/Library/Application Support/Famo/agent-api.json`，例如：
