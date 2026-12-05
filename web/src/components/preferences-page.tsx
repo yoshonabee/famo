@@ -7,6 +7,7 @@ import { DataExportPreferences } from '@/components/data-export-preferences'
 import { DriveBackupPreferences } from '@/components/drive-backup-preferences'
 import { LoginItemPreferences } from '@/components/login-item-preferences'
 import { SyncPreferences } from '@/components/sync-preferences'
+import { UpdatePreferences } from '@/components/update-preferences'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { hasDriveBackup, isDesktop } from '@/lib/desktop'
@@ -71,6 +72,9 @@ export function PreferencesPage({
           </section>
           {isDesktop() && open && activeSection === 'general' && (
             <LoginItemPreferences />
+          )}
+          {isDesktop() && open && activeSection === 'general' && (
+            <UpdatePreferences />
           )}
           <section aria-labelledby="preferences-sidebar-heading">
             <h3 id="preferences-sidebar-heading">{t('sidebar')}</h3>

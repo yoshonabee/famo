@@ -540,6 +540,14 @@ public enum L10n {
   public static var `undatedTaskList`: String { tr("undatedTaskList", "Undated tasks") }
   public static func `undatedTasksCount`(_ p1: Any) -> String { tr("undatedTasksCount", "Undated (%1$@)", p1) }
   public static var `updateCli`: String { tr("updateCli", "Update CLI") }
+  public static var `updates`: String { tr("updates", "Updates") }
+  public static var `updatesAutomaticChecks`: String { tr("updatesAutomaticChecks", "Automatically check for updates") }
+  public static var `updatesCheckFailed`: String { tr("updatesCheckFailed", "Could not check for updates.") }
+  public static var `updatesCheckNow`: String { tr("updatesCheckNow", "Check for Updates Now") }
+  public static func `updatesCurrentVersion`(_ p1: Any) -> String { tr("updatesCurrentVersion", "Current version: %1$@", p1) }
+  public static var `updatesLoadFailed`: String { tr("updatesLoadFailed", "Could not read the update settings.") }
+  public static var `updatesSaveFailed`: String { tr("updatesSaveFailed", "Could not change the update settings.") }
+  public static var `updatesUnavailable`: String { tr("updatesUnavailable", "Automatic updates are not configured for this build.") }
   public static func `viewMoreLinks`(_ p1: Any, _ p2: Any) -> String { tr("viewMoreLinks", "View %1$@ more links for %2$@", p1, p2) }
   public static func `viewOneMoreLink`(_ p1: Any, _ p2: Any) -> String { tr("viewOneMoreLink", "View %1$@ more link for %2$@", p1, p2) }
   public static var `workspaceInstructions`: String { tr("workspaceInstructions", "Workspace instructions (optional)") }

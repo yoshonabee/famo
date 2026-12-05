@@ -21,6 +21,12 @@ func Run(cfg Config) error {
 	syncSettings := &SyncSettings{path: cfg.syncConfigPath(), dbPath: cfg.DBPath}
 	dataExport := &DataExport{language: language}
 	menuBar := &MenuBar{refresh: make(chan struct{}, 1)}
+	updater := &Updater{}
+	// Builds with another bundle identifier run as a separate app.
+	instanceID := bundleString("CFBundleIdentifier")
+	if instanceID == "" {
+		instanceID = "io.github.yoshonabee.famo"
+	}
 	driveBackup := &DriveBackup{dbPath: cfg.DBPath, client: googleDriveClient()}
 	assets := application.BundledAssetFileServer(web.Assets())
 	app := application.New(application.Options{
@@ -46,9 +52,10 @@ func Run(cfg Config) error {
 			application.NewService(language),
 			application.NewService(driveBackup),
 			application.NewService(&LoginItem{}),
+			application.NewService(updater),
 		},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "io.github.yoshonabee.famo",
+			UniqueID: instanceID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
 				if window, ok := application.Get().Window.GetByName("famo"); ok {
 					window.Show()
@@ -74,6 +81,16 @@ func Run(cfg Config) error {
 	menu := app.NewMenu()
 	appMenu := menu.AddSubmenu("Famo")
 	appMenu.AddRole(application.About)
+	if updaterConfigured() {
+		language.addItem(appMenu, "檢查更新…", "Check for Updates…").OnClick(func(*application.Context) {
+			if err := updater.CheckForUpdates(); err != nil {
+				log.Printf("Updates: %v", err)
+			}
+		})
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			application.InvokeSync(func() { updater.start() })
+		})
+	}
 	appMenu.AddSeparator()
 	language.addItem(appMenu, "偏好設定…", "Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(*application.Context) {
 		if window, ok := app.Window.GetByName("famo"); ok {
