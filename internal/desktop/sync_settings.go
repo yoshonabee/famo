@@ -16,7 +16,7 @@ import (
 type SyncSettings struct {
 	path    string
 	dbPath  string
-	store   *tasks.Store
+	store   *tasks.Store // Used only when no backend is attached.
 	backend *Backend
 }
 
@@ -44,6 +44,14 @@ type SyncRuntimeDetails struct {
 
 func (s *SyncSettings) RuntimeDetails(ctx context.Context) (SyncRuntimeDetails, error) {
 	return s.backend.syncDetails(ctx)
+}
+
+// currentStore follows database restores, which replace the backend's store.
+func (s *SyncSettings) currentStore() *tasks.Store {
+	if s.backend != nil {
+		return s.backend.store.Load()
+	}
+	return s.store
 }
 
 func (s *SyncSettings) RequestSync() {
@@ -81,7 +89,7 @@ func (s *SyncSettings) Save(ctx context.Context, config syncclient.Config) error
 			return errors.New("sync configuration path must be separate from the database")
 		}
 	}
-	if err := s.store.CheckSyncDestination(ctx, origin, config.Account); err != nil {
+	if err := s.currentStore().CheckSyncDestination(ctx, origin, config.Account); err != nil {
 		return err
 	}
 	config.URL = origin

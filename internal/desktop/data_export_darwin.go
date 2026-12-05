@@ -18,7 +18,7 @@ import (
 // API does not expose file operations.
 type DataExport struct {
 	language *DisplayLanguage
-	store    *tasks.Store
+	backend  *Backend
 }
 
 // Save asks for a destination and writes the export there. It reports false
@@ -44,7 +44,12 @@ func (e *DataExport) Save(format string, includeDeleted bool) (bool, error) {
 		return false, err
 	}
 	opts := tasks.ExportOptions{IncludeDeleted: includeDeleted, AppVersion: buildinfo.Version()}
-	if err := e.store.ExportFile(context.Background(), filepath.Clean(path), format, opts); err != nil {
+	// Hold the restore gate so a database restore cannot close the store
+	// mid-export, and read the store after taking it so a finished restore is
+	// followed.
+	e.backend.swap.RLock()
+	defer e.backend.swap.RUnlock()
+	if err := e.backend.store.Load().ExportFile(context.Background(), filepath.Clean(path), format, opts); err != nil {
 		return false, fmt.Errorf("%s: %w", e.language.text("無法匯出資料", "Could not export data"), err)
 	}
 	return true, nil
