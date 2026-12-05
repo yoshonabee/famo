@@ -225,6 +225,7 @@ func TestAgentAPITogglePersistsAndKeepsEmbeddedUIAvailable(t *testing.T) {
 	if first.InstanceID == second.InstanceID {
 		t.Fatal("reenabled API reused instance ID")
 	}
+	t.Setenv("FAMO_AGENT_TOKEN", agentToken(t, b))
 	var stdout, stderr bytes.Buffer
 	if code := agentcli.Run(t.Context(), []string{"--api-info", cfg.APIInfoPath, "today"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("CLI couldn't discover reenabled API: %s", &stderr)

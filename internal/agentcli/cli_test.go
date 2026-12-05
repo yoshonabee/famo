@@ -5,14 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"famo/internal/agent"
-	"famo/internal/server"
 	"famo/internal/tasks"
 )
 
@@ -27,12 +25,11 @@ func TestTaskCommandsUseWorkspaceAndVersions(t *testing.T) {
 	if _, err := db.SaveWorkspace(t.Context(), workspace); err != nil {
 		t.Fatal(err)
 	}
-	api := httptest.NewServer(server.New(db, nil))
-	t.Cleanup(api.Close)
+	api := newTestAPI(t, db)
 	call := func(code int, args ...string) string {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		if got := Run(context.Background(), append([]string{"--url", api.URL}, args...), &stdout, &stderr); got != code {
+		if got := Run(context.Background(), append([]string{"--url", api.url}, args...), &stdout, &stderr); got != code {
 			t.Fatalf("%v returned %d, wanted %d: %s", args, got, code, &stderr)
 		}
 		if code != 0 {

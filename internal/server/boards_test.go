@@ -24,7 +24,7 @@ func TestBoardRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := New(store, fstest.MapFS{})
+	handler := signedIn(t, store, New(store, fstest.MapFS{}, Options{}))
 	call := func(method, path, body string, status int) []byte {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))

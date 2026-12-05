@@ -107,7 +107,7 @@ func migrateSchema(ctx context.Context, tx *sql.Tx) error {
 	if err := migrateTasksAndProjects(ctx, tx); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, boardSchema+syncSchema+collectionSyncSchema); err != nil {
+	if _, err := tx.ExecContext(ctx, boardSchema+syncSchema+collectionSyncSchema+apiTokenSchema); err != nil {
 		return err
 	}
 	if err := migrateSyncOutbox(ctx, tx); err != nil {

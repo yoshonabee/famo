@@ -57,6 +57,8 @@ func Run(cfg Config) error {
 	var err error
 	cfg.onSyncTasksChanged = func() { app.Event.Emit("famo:tasks-changed") }
 	cfg.onSyncStatusChanged = func() { app.Event.Emit("famo:sync-status-changed") }
+	pairing := &pairingPrompter{language: language, decide: func(id string, allow bool) error { return backend.DecidePairing(id, allow) }}
+	cfg.PairingPrompt = pairing.prompt
 	backend, err = Start(cfg, web.Assets())
 	if err != nil {
 		app.Dialog.Error().SetTitle("無法開啟 Famo").SetMessage(err.Error()).Show()

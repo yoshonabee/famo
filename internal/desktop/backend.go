@@ -35,6 +35,9 @@ type Config struct {
 	onSyncTasksChanged   func()
 	onSyncStatusChanged  func()
 	UseAPIPreference     bool // Used for the default desktop launch, without an explicit -addr.
+	// PairingPrompt asks the user to allow or deny a pairing request, then
+	// calls Backend.DecidePairing. Nil disables pairing.
+	PairingPrompt func(server.PairingRequest)
 }
 
 func DefaultDatabasePath() (string, error) {
@@ -62,6 +65,7 @@ type Backend struct {
 	closed   bool
 	closeErr error
 	stopSync func()
+	pairing  *server.Pairing
 }
 
 type runningAPI struct {
@@ -116,7 +120,10 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 		onSyncStatusChanged: cfg.onSyncStatusChanged,
 	}
 	b.handler = b.observeSyncWrites(server.NewEmbedded(store, assets))
-	b.external = b.observeSyncWrites(server.NewDesktopAPI(store, assets))
+	if cfg.PairingPrompt != nil {
+		b.pairing = server.NewPairing(store, cfg.PairingPrompt)
+	}
+	b.external = b.observeSyncWrites(server.NewDesktopAPI(store, assets, server.Options{Pairing: b.pairing}))
 	if b.apiAddr == "" {
 		b.apiAddr = DefaultAPIAddr
 	}
@@ -320,6 +327,14 @@ func (b *Backend) startAPI(listener net.Listener) error {
 }
 
 func (b *Backend) Handler() http.Handler { return b.handler }
+
+// DecidePairing records the user's answer to a pairing request.
+func (b *Backend) DecidePairing(id string, allow bool) error {
+	if b.pairing == nil {
+		return errors.New("pairing is disabled")
+	}
+	return b.pairing.Decide(id, allow)
+}
 
 func (b *Backend) APIURL() string {
 	b.mu.Lock()

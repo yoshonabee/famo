@@ -32,7 +32,24 @@ export type Task = {
   updated_at: string
   version: number
   links: Link[]
+  // The local API reports the agent connection that wrote the current version.
+  agent_write?: AgentWrite
 }
+export type AgentWrite = {
+  token_id: string
+  client_name: string
+  op: string
+  at: string
+}
+export type Connection = {
+  id: string
+  kind: 'agent' | 'browser'
+  name: string
+  scopes: string[]
+  created_at: string
+  last_used_at: string | null
+}
+export const signInRequiredEvent = 'famo:sign-in-required'
 export type Action = {
   op:
     | 'add_link'
@@ -53,6 +70,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    public code?: string,
   ) {
     super(message)
   }
@@ -78,7 +96,10 @@ export async function request<T>(
         },
   )
   const data = await res.json()
-  if (!res.ok) throw new ApiError(data.error || '操作失敗，請重試', res.status)
+  if (res.status === 401 && data.code === 'sign_in_required')
+    window.dispatchEvent(new Event(signInRequiredEvent))
+  if (!res.ok)
+    throw new ApiError(data.error || '操作失敗，請重試', res.status, data.code)
   if (body !== undefined && path.startsWith('/tasks')) void notifyTasksChanged()
   return data as T
 }

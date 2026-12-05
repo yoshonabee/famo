@@ -42,4 +42,4 @@ Write commit messages, PR titles, descriptions, and Git/PR communication in Engl
 
 ## Data & Configuration
 
-Keep SQLite files and generated artifacts untracked. Use `-db` for an alternate database and `-addr` for the listening address. Preserve legacy API fields and optimistic version checks when changing task behavior.
+Keep SQLite files and generated artifacts untracked. Use `-db` for an alternate database and `-addr` for the listening address. Local API clients need a bearer token: the desktop app pairs clients with a native prompt, and `famo token create -db PATH --name NAME` creates one for the command-line server. The command-line server prints a per-launch browser sign-in link; `FAMO_SIGN_IN_CODE` fixes it for automated tests. Keep tokens out of `agent-api.json` and never store them unhashed in SQLite. Preserve legacy API fields and optimistic version checks when changing task behavior.

@@ -18,7 +18,7 @@ func TestAPIWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	h := New(store, fstest.MapFS{"index.html": {Data: []byte("<html>Famo</html>")}})
+	h := signedIn(t, store, New(store, fstest.MapFS{"index.html": {Data: []byte("<html>Famo</html>")}}, Options{}))
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -84,7 +84,7 @@ func TestLocalAccessGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	h := New(store, fstest.MapFS{})
+	h := signedIn(t, store, New(store, fstest.MapFS{}, Options{}))
 	for _, tc := range []struct {
 		host, origin, content string
 		status                int
@@ -124,7 +124,7 @@ func TestDesktopProjectWorkspaceEditing(t *testing.T) {
 		}
 		return w
 	}
-	external := NewDesktopAPI(store, nil)
+	external := asAgent(t, store, NewDesktopAPI(store, nil, Options{}))
 	embedded := NewEmbedded(store, nil)
 	const create = `{"name":"Work","workspace_prompt":"Read the README"}`
 	call(external, http.MethodPost, "/api/projects", create, http.StatusForbidden)

@@ -9,15 +9,15 @@ import (
 )
 
 func boardRoutes(r chi.Router, store *tasks.Store) {
-	r.Get("/boards", func(w http.ResponseWriter, r *http.Request) {
+	r.Get("/boards", require(tasks.ScopeRead, func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.ListBoards(r.Context())
 		if err != nil {
 			fail(w, err)
 			return
 		}
 		write(w, http.StatusOK, list)
-	})
-	r.Post("/boards", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	r.Post("/boards", require(tasks.ScopeWrite, func(w http.ResponseWriter, r *http.Request) {
 		var in tasks.BoardInput
 		if !decode(w, r, &in) {
 			return
@@ -28,8 +28,8 @@ func boardRoutes(r chi.Router, store *tasks.Store) {
 			return
 		}
 		write(w, http.StatusCreated, board)
-	})
-	r.Post("/boards/{id}", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	r.Post("/boards/{id}", require(tasks.ScopeWrite, func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			tasks.BoardInput
 			Version int `json:"version"`
@@ -43,8 +43,8 @@ func boardRoutes(r chi.Router, store *tasks.Store) {
 			return
 		}
 		write(w, http.StatusOK, board)
-	})
-	r.Post("/boards/{id}/delete", deleteCollection(store.DeleteBoard))
+	}))
+	r.Post("/boards/{id}/delete", require(tasks.ScopeWrite, deleteCollection(store.DeleteBoard)))
 }
 
 func deleteCollection(remove func(context.Context, string, int) error) http.HandlerFunc {

@@ -86,6 +86,7 @@
 - [x] 設定頁可安裝或移除桌面 CLI，並提供可複製的 Skill 安裝指令。
 - [x] 可設定預設 workspace dir 和選填的自訂 prompt。CLI 一併回傳路徑及 prompt，留空時 Agent 依 Skill 的預設方式查找脈絡。
 - [x] 提供 `famo-agent mcp` stdio MCP server，工具與 CLI 相同。
+- [x] 本機 API client 需配對取得存取權杖：桌面版以原生對話框允許或拒絕，權杖存入鑰匙圈；權限分為 read、write、complete 與只能明確授予的 workspace；設定頁可查看及撤銷連線，任務顯示由哪個 Agent 更新。
 - [x] Project 功能加入後可設定各 Project 的 workspace dir 和選填 prompt。未歸類的任務使用預設 workspace，已歸類的任務使用所屬 Project 的 workspace。
 
 ## 手機版 Famo

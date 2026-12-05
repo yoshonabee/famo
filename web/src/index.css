@@ -2679,6 +2679,43 @@ input.todo-title {
 .agent-workspace-path .field {
   flex: 1 1 250px;
 }
+.agent-connections {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent-connection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.agent-connection:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.agent-connection-details {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+}
+.agent-connection-details > span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.agent-revoke-confirm {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.agent-write-note {
+  overflow-wrap: anywhere;
+}
 .theme-settings {
   border: 0;
   padding: 0;

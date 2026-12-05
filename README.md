@@ -120,7 +120,7 @@ make build
 ./bin/famo
 ```
 
-開啟 <http://127.0.0.1:8787>。資料預設存入啟動目錄的 `data/famo.db`。可指定路徑及位址：
+啟動時終端機會顯示這次的登入連結，例如 `http://127.0.0.1:8787/api/session?code=…`。用瀏覽器開啟後，Famo 會設定 HttpOnly、`SameSite=Strict` 的工作階段 cookie 並導向首頁；同一個瀏覽器之後不必再登入，直接開啟 <http://127.0.0.1:8787> 即可。登入碼每次啟動都會更換，舊連結會失效，已登入的瀏覽器不受影響。資料預設存入啟動目錄的 `data/famo.db`。可指定路徑及位址：
 
 ```sh
 ./bin/famo -db /absolute/path/famo.db -addr 127.0.0.1:8787
@@ -166,7 +166,7 @@ open bin/Famo.app --args -db /absolute/path/to/existing/famo.db
 }
 ```
 
-Agent 應先讀取這個檔案，再呼叫 `url` 下的 `/health`，確認狀態為 `ok`，且回應的 `X-Famo-Instance-ID` header 與檔案的 `instance_id` 相同，然後使用相同的 `/api/tasks` 等路徑。這個識別碼用於核對執行個體，不是存取憑證。App 每次啟動都會重新分配 port 並更新檔案；連線失敗或識別碼不符時，應重新讀取檔案，避免使用異常結束前留下的位址。正常結束會清除所屬位址檔案、關閉資料庫並釋放埠。
+Agent 應先讀取這個檔案，再呼叫 `url` 下的 `/health`，確認狀態為 `ok`，且回應的 `X-Famo-Instance-ID` header 與檔案的 `instance_id` 相同，然後帶存取權杖使用相同的 `/api/tasks` 等路徑（見下方 [存取權杖與配對](#存取權杖與配對)）。這個識別碼用於核對執行個體，不是存取憑證；檔案不含權杖。App 每次啟動都會重新分配 port 並更新檔案；連線失敗或識別碼不符時，應重新讀取檔案，避免使用異常結束前留下的位址。正常結束會清除所屬位址檔案、關閉資料庫並釋放埠。
 
 「設定 → Agents」可即時開啟或停用桌面版的 Agent API，選擇會儲存在 SQLite。停用時會清除該執行個體的位址檔案，桌面介面可繼續使用。`-addr 127.0.0.1:8789` 可指定固定 port，`-addr ''` 會在本次啟動時停用 API。未指定 `-addr` 時採用儲存的偏好。`-api-info /absolute/path/agent-api.json` 可為隔離測試指定其他位址檔案，`-db` 不會改變預設位址檔案的位置。
 
@@ -174,7 +174,7 @@ Agent 應先讀取這個檔案，再呼叫 `url` 下的 `/health`，確認狀態
 
 ### 資料升級
 
-首次用新版開啟舊 SQLite 資料庫時，Famo 會在交易中升級到 v8，保留任務標題、備註、日期、連結網址、完成與刪除狀態、時間、排序和版本。很早期的任務若尚無備註欄位，會將原有目標、背景和驗收條件合併成備註。v6 之前的原始任務、排序和選項會封存，待你主動清理。v6 升級會保留現有任務和封存資料，既有任務預設為未分類。早期 v7 資料庫的既有 Project 會補上石板灰色。v8 新增同步操作的送出紀錄，保留可能已送出的操作，並合併後續尚未送出的同任務異動。升級後請用支援 v8 的執行檔。不同 worktree 的桌面版預設共用同一份 SQLite，測試分支可用 `-db` 指定獨立的資料庫。
+首次用新版開啟舊 SQLite 資料庫時，Famo 會在交易中升級到 v8，保留任務標題、備註、日期、連結網址、完成與刪除狀態、時間、排序和版本。很早期的任務若尚無備註欄位，會將原有目標、背景和驗收條件合併成備註。v6 之前的原始任務、排序和選項會封存，待你主動清理。v6 升級會保留現有任務和封存資料，既有任務預設為未分類。早期 v7 資料庫的既有 Project 會補上石板灰色。v8 新增同步操作的送出紀錄，保留可能已送出的操作，並合併後續尚未送出的同任務異動。升級後請用支援 v8 的執行檔。存取權杖、資料庫識別碼與 Agent 寫入紀錄使用新增的資料表，開啟時自動建立，不改變既有資料，也不改變 v8 版本號。不同 worktree 的桌面版預設共用同一份 SQLite，測試分支可用 `-db` 指定獨立的資料庫。
 
 ### 清理舊任務資料
 
@@ -206,7 +206,7 @@ make dev-api
 make dev-web
 ```
 
-前端位址為 <http://127.0.0.1:5173>，`/api` 代理到 Go。
+前端位址為 <http://127.0.0.1:5173>，`/api` 代理到 Go。第一次請將 `make dev-api` 顯示的登入連結改用 5173 埠開啟，例如 `http://127.0.0.1:5173/api/session?code=…`，讓工作階段 cookie 設在前端位址。
 
 ```sh
 make test                       # Go race tests、TypeScript、前端正式建置
@@ -216,7 +216,7 @@ npm run test:e2e
 npm run format:check
 ```
 
-瀏覽器驗收會啟動獨立的 `127.0.0.1:8788` 伺服器，使用暫存目錄中的 SQLite，不接觸個人資料庫。測試涵蓋資料升級、URL 連結、任務原子寫入、今日新增與完成紀錄、跨日保留脈絡、拖曳排序、直接編輯、版本衝突草稿，以及手機操作。
+瀏覽器驗收會啟動獨立的 `127.0.0.1:8788` 伺服器，使用暫存目錄中的 SQLite，不接觸個人資料庫。伺服器以 `FAMO_SIGN_IN_CODE` 固定登入碼，測試開始前先登入一次並共用工作階段。測試涵蓋資料升級、URL 連結、任務原子寫入、今日新增與完成紀錄、跨日保留脈絡、拖曳排序、直接編輯、版本衝突草稿，以及手機操作。
 
 GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。CI 使用 Linux runner 執行 Go 與 Worker 測試，以及本機版和同步版的 Chromium 驗收與[同步整合測試](docs/sync.md#本機驗證)。
 
@@ -224,11 +224,43 @@ GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。
 
 所有路徑同時支援 `/api` 前綴。僅供本機單一使用者使用；預設綁定 loopback，驗證 Host 與瀏覽器 Origin。寫入只接受 `application/json`，單次請求最多 1 MiB。
 
-以下 `curl` 範例使用命令列版預設的 `127.0.0.1:8787`。桌面版請先依上方 `agent-api.json` 的方式取得位址，再替換範例中的主機與 port。
+以下 `curl` 範例使用命令列版預設的 `127.0.0.1:8787`，並假設 `FAMO_TOKEN` 是存取權杖。桌面版請先依上方 `agent-api.json` 的方式取得位址，再替換範例中的主機與 port。
+
+### 存取權杖與配對
+
+除了 `/health`、配對與瀏覽器登入端點，每個 API 請求都需要 `Authorization: Bearer TOKEN`。缺少或無效的權杖回傳 `401`，含 `code`：`pairing_required`（桌面版）、`sign_in_required`（命令列版）或 `invalid_token`。`/health` 回傳 `{"status":"ok","auth":"bearer","server_id":"…"}`；`server_id` 識別這個資料庫，讓 client 為不同資料庫保存不同權杖，不是憑證。
+
+權杖是 `famo_` 開頭的 256-bit 隨機不透明字串，不是 JWT。SQLite 只儲存 SHA-256 雜湊，明文只在建立時回傳一次。
+
+桌面版的介面在程序內透過 Wails asset server 存取資料，不經過 TCP 埠，因此不需要權杖。命令列版的網頁介面使用上方的登入連結取得工作階段 cookie。
+
+**配對（桌面版）**：client 沒有權杖時呼叫 `POST /agent/pair`，例如 `{"client_name":"Claude Code (MCP)","scopes":["read","write","complete"]}`，省略 `scopes` 時使用這三項。回應 `202` 含 `pairing_id`、只給請求方的 `secret`、`expires_at` 與輪詢間隔 `interval_ms`。Famo 會顯示原生對話框「“名稱” wants access to Famo」並列出權限，預設按鈕是「拒絕」。client 以 `POST /agent/pair/{pairing_id}` 送出 `{"secret":"…"}` 輪詢：等待中回傳 `{"status":"pending"}`；允許後回傳 `{"status":"approved","token":"famo_…","connection":{…}}`，權杖只能領取一次；拒絕回傳 `403`（`pairing_denied`）；請求 2 分鐘後過期，回傳 `404`。同時最多 3 個待決請求，超過回傳 `429`。名稱由 client 自行提供，對話框會提醒使用者只允許剛啟動的程式。
+
+**手動建立權杖（命令列版與無介面環境）**：命令列版沒有原生對話框，配對端點回傳 `503` 並說明改用以下指令。指令可直接操作資料庫檔案：
+
+```sh
+./bin/famo token create -db data/famo.db --name 'Claude Code' [--scopes read,write,complete]
+./bin/famo token list -db data/famo.db
+./bin/famo token revoke -db data/famo.db CONNECTION_ID
+```
+
+`create` 輸出 JSON，`token` 欄位是唯一一次出現的明文。
+
+| 權限 | 允許 |
+| --- | --- |
+| `read` | 讀取任務、Project、Board 與工作區 |
+| `write` | 建立與編輯任務、Project、Board（不含完成任務） |
+| `complete` | 以 `complete_task` 完成任務 |
+| `workspace` | 變更預設工作區與 Project 的 `workspace_dir`、`workspace_prompt`。配對永遠不會授予，只能用 `famo token create --scopes …,workspace` 明確建立 |
+
+權限不足回傳 `403`，含 `code: "insufficient_scope"` 與缺少的 `scope`。清理最近刪除、列出及撤銷連線只限 Famo 自己的介面。
+
+「設定 → Agents」的「已連線的 Agent」列出每個連線的名稱、權限、建立時間與上次使用時間，並可撤銷。撤銷後權杖立即失效。介面使用 `GET /agent/connections` 與 `POST /agent/connections/{id}/revoke`。
 
 | 方法與路徑 | 用途 |
 | --- | --- |
-| `GET /health` | 健康檢查 |
+| `GET /health` | 健康檢查，不需權杖 |
+| `POST /agent/pair`、`POST /agent/pair/{id}` | 配對，不需權杖（見上方） |
 | `GET /agent/workspace` | 預設工作區路徑 `dir` 和選填指引 `prompt` |
 | `GET /projects` | 依側欄順序回傳所有 Project，包含 `id`、`name`、`color`、`workspace_dir`、`workspace_prompt` 與 `version` |
 | `POST /projects` | 以 `{"name":"工作"}` 建立 Project。可選填 `#RRGGBB` 格式的 `color`，省略則隨機指定。工作區欄位可選填 |
@@ -255,6 +287,7 @@ Board 的 `icon` 可選用 `layout-grid`、`briefcase`、`house`、`code`、`sho
 
 ```sh
 curl http://127.0.0.1:8787/tasks \
+  -H "Authorization: Bearer $FAMO_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "修復登入逾時",
@@ -268,6 +301,7 @@ curl http://127.0.0.1:8787/tasks \
 
 ```sh
 curl http://127.0.0.1:8787/tasks/TASK_ID/actions \
+  -H "Authorization: Bearer $FAMO_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
     "op": "update",
@@ -295,7 +329,9 @@ curl http://127.0.0.1:8787/tasks/TASK_ID/actions \
 
 排序只交換指定 ID 占用的位置，保留任務內容版本。重複、不存在或已完成 ID 回傳 `400`，並回復整次排序。
 
-錯誤回傳 `{"error":"說明"}`：`400` 輸入錯誤、`404` 找不到任務、`409` 版本衝突、`415` Content-Type 錯誤、`500` 儲存失敗。
+由 Agent 連線寫入的任務，回應會多一個 `agent_write` 物件，含連線的 `client_name`、`token_id`、操作 `op` 與時間 `at`，介面在任務詳情顯示「由 名稱 更新」。只有該連線寫入的版本才帶這個欄位；之後在 Famo 內或經同步修改即不再顯示。紀錄只存在本機，不會同步，撤銷連線後仍保留名稱。
+
+錯誤回傳 `{"error":"說明"}`：`400` 輸入錯誤、`401` 缺少或無效的權杖、`403` 權限不足、`404` 找不到任務、`409` 版本衝突、`415` Content-Type 錯誤、`500` 儲存失敗。
 
 ## Agent CLI 與 Skill
 
@@ -304,6 +340,16 @@ macOS 桌面版在「設定 → Agents」可安裝、更新或移除 CLI，並�
 在側欄開啟個別 Project 的編輯視窗，展開「Agent 工作區」可設定該 Project 的目錄和選填指引。`famo-agent context` 依任務所屬 Project 回傳工作區，即使該 Project 的欄位留空。未分類的任務使用設定頁的預設工作區。`famo-agent today` 列出跨 Project 的今日任務並回傳預設工作區，處理個別任務前請先讀取該任務的脈絡。桌面版請從 App 內編輯 Project 工作區。
 
 `make build` 也會產生 `bin/famo-agent`。可在專案根目錄用 `./bin/famo-agent cli install` 安裝 CLI，或直接執行二進位檔。連線到命令列版的網頁服務時，請在子指令前加 `--url http://127.0.0.1:8787`。桌面版預設自動探索 API，隔離環境可傳 `--api-info PATH`。
+
+CLI 第一次連線桌面版時會自動配對：在 stderr 輸出一行 `{"notice":"Approve “famo-agent” in Famo…"}`，等待你在 Famo 允許後繼續執行原指令。權杖存入 macOS 鑰匙圈（服務 `io.github.yoshonabee.famo.agent`，帳號為資料庫的 `server_id` 加連線名稱），不寫入 `agent-api.json`。權杖被撤銷時，CLI 會刪除舊權杖並重新配對一次。`--client-name NAME` 以不同名稱建立獨立的連線。環境變數 `FAMO_AGENT_TOKEN` 優先於鑰匙圈，適合無介面環境；其他平台沒有鑰匙圈，請使用這個變數。
+
+```sh
+famo-agent pair                               # 事先配對（可加 --scopes read 只要求讀取）
+./bin/famo token create -db data/famo.db --name CLI | jq -r .token | famo-agent --url http://127.0.0.1:8787 pair --token-stdin
+famo-agent unpair                             # 刪除本機保存的權杖；在 Famo 撤銷才會讓權杖失效
+```
+
+舊版 CLI 連到新版 Famo 時會收到 `401`，訊息說明需要更新 `famo-agent` 並配對。
 
 ```sh
 famo-agent skill install                      # 安裝至 ~/.agents/skills/famo
@@ -353,6 +399,8 @@ claude mcp add famo-web -- famo-agent --url http://127.0.0.1:8787 mcp   # 命令
   }
 }
 ```
+
+MCP server 以 `客戶端名稱 (MCP)` 作為連線名稱（取自 MCP `clientInfo`），每個 MCP client 會各自配對、列出與撤銷。第一次呼叫工具時若尚未配對，工具呼叫會等待你在 Famo 允許；也可先執行 `famo-agent --client-name 'claude-code (MCP)' pair`。
 
 Server 以 JSON-RPC 2.0 實作 MCP `2026-07-28` 的逐請求 `_meta` 版本宣告與 `server/discover`，也支援以 `initialize` 交握的 `2025-11-25`、`2025-06-18`、`2025-03-26` 與 `2024-11-05` client。每次工具呼叫都重新探索 API，所以 Famo 重新啟動後不必重啟 MCP server。
 

@@ -32,6 +32,9 @@ export async function initializeDesktop(onTasksChanged: () => void) {
   Events.On(loginItemRefreshEvent, () => {
     window.dispatchEvent(new Event(loginItemRefreshEvent))
   })
+  Events.On(connectionsChangedEvent, () => {
+    window.dispatchEvent(new Event(connectionsChangedEvent))
+  })
   Events.On(openSettingsEvent, () => {
     window.dispatchEvent(new Event(openSettingsEvent))
   })
@@ -59,6 +62,7 @@ export async function initializeDesktop(onTasksChanged: () => void) {
 }
 export const loginItemRefreshEvent = 'famo:login-item-refresh'
 export const openSettingsEvent = 'famo:open-settings'
+export const connectionsChangedEvent = 'famo:connections-changed'
 export const openBoardEvent = 'famo:open-board'
 export const shortcutEvent = 'famo:shortcut'
 

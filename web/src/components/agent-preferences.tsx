@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { AgentConnections } from '@/components/agent-connections'
 import { Button } from '@/components/ui/button'
 import { request } from '@/lib/api'
 import {
@@ -221,6 +222,7 @@ export function AgentPreferences() {
           </>
         )}
       </section>
+      <AgentConnections />
       <section
         className="preferences-card"
         aria-labelledby="agent-workspace-heading"

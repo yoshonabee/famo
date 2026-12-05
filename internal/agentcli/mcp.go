@@ -72,10 +72,13 @@ type mcpTool struct {
 	run         func(ctx context.Context, c *client, args json.RawMessage) (any, error)
 }
 
+// mcpOpener runs fn with a client authorized as clientName.
+type mcpOpener func(ctx context.Context, clientName string, fn func(*client) (any, error)) (any, error)
+
 type mcpServer struct {
-	connect func(context.Context) (*client, error)
-	tools   []mcpTool
-	info    implementation
+	open  mcpOpener
+	tools []mcpTool
+	info  implementation
 
 	writeMu sync.Mutex
 	out     io.Writer
@@ -86,13 +89,13 @@ type mcpServer struct {
 	inflight map[string]context.CancelFunc
 }
 
-func newMCPServer(connect func(context.Context) (*client, error)) *mcpServer {
+func newMCPServer(open mcpOpener) *mcpServer {
 	version := "dev"
 	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
 		version = info.Main.Version
 	}
 	return &mcpServer{
-		connect: connect, tools: famoTools(),
+		open: open, tools: famoTools(),
 		info:     implementation{Name: "famo-agent", Version: version},
 		inflight: map[string]context.CancelFunc{},
 	}
@@ -351,14 +354,9 @@ func (s *mcpServer) callTool(ctx context.Context, params requestParams) (map[str
 	if len(args) == 0 || string(args) == "null" {
 		args = json.RawMessage("{}")
 	}
-	value, err := func() (any, error) {
-		c, err := s.connect(ctx)
-		if err != nil {
-			return nil, err
-		}
-		defer c.http.CloseIdleConnections()
+	value, err := s.open(ctx, s.clientName(params), func(c *client) (any, error) {
 		return s.tools[index].run(ctx, c, args)
-	}()
+	})
 	if err != nil {
 		return toolError(err), nil
 	}
@@ -371,6 +369,33 @@ func (s *mcpServer) callTool(ctx context.Context, params requestParams) (map[str
 		"structuredContent": value,
 		"isError":           false,
 	}, nil
+}
+
+// clientName names the Famo connection after the MCP client, so each client
+// application is paired, listed, and revoked separately.
+func (s *mcpServer) clientName(params requestParams) string {
+	var name string
+	var info implementation
+	if raw, ok := params.Meta[metaClientInfo]; ok && json.Unmarshal(raw, &info) == nil {
+		name = info.Name
+	} else {
+		s.mu.Lock()
+		name = s.clientID
+		s.mu.Unlock()
+	}
+	name = strings.Map(func(r rune) rune {
+		if r < ' ' || r == 0x7f {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(name))
+	if name == "" {
+		return "famo-agent MCP"
+	}
+	if runes := []rune(name); len(runes) > 60 {
+		name = string(runes[:60])
+	}
+	return name + " (MCP)"
 }
 
 func toolError(err error) map[string]any {

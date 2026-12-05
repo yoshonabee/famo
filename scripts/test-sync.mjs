@@ -22,6 +22,9 @@ const processes = []
 let browser
 let proxy
 let failure
+// Bearer credentials for the local Famo API, keyed by origin.
+const apiHeaders = new Map()
+const authFor = (url) => apiHeaders.get(new URL(url).origin) ?? {}
 
 async function listen(server) {
   await new Promise((done, fail) => {
@@ -101,6 +104,7 @@ async function eventually(label, predicate, timeout = 20_000) {
 async function get(url, init = {}) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(3000),
+    headers: authFor(url),
     ...init,
   })
   assert(response.ok, `GET ${url} returned HTTP ${response.status}`)
@@ -110,7 +114,7 @@ async function get(url, init = {}) {
 async function post(url, body) {
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authFor(url) },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(3000),
   })
@@ -227,6 +231,24 @@ try {
   )
   const binary = join(temp, 'famo')
   run('go', ['build', '-o', binary, './cmd/famo'])
+  const created = JSON.parse(
+    execFileSync(
+      binary,
+      [
+        'token',
+        'create',
+        '-db',
+        join(temp, 'desktop.db'),
+        '--name',
+        'Sync test',
+        // The test also edits Project workspaces.
+        '--scopes',
+        'read,write,complete,workspace',
+      ],
+      { cwd: root, encoding: 'utf8' },
+    ),
+  )
+  apiHeaders.set(desktop, { Authorization: `Bearer ${created.token}` })
   const launchDesktop = async () => {
     const child = start(
       binary,

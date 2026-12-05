@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { CloudReloadNotice } from './components/cloud-reload-notice'
+import { SignInNotice } from './components/sign-in-notice'
 import { startCloudEvents } from './lib/cloud-events'
 import { useCloudVersion } from './lib/cloud-version'
 import { LanguageProvider } from './lib/i18n'
@@ -85,7 +86,7 @@ export function renderApp(content: ReactNode, { panel = false } = {}) {
       <LanguageProvider panel={panel}>
         <QueryClientProvider client={client}>
           {content}
-          {isCloudWeb && <CloudSync />}
+          {isCloudWeb ? <CloudSync /> : <SignInNotice />}
         </QueryClientProvider>
       </LanguageProvider>
     </React.StrictMode>,

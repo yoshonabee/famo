@@ -16,14 +16,19 @@ import (
 )
 
 type client struct {
-	url        string
-	instanceID string
-	http       *http.Client
+	url          string
+	instanceID   string
+	http         *http.Client
+	serverID     string
+	authRequired bool
+	token        string
+	tokenSource  string // "env" or "store"
 }
 
 type responseError struct {
 	Status  int    `json:"status"`
 	Message string `json:"error"`
+	Code    string `json:"code,omitempty"`
 }
 
 func (e *responseError) Error() string { return e.Message }
@@ -69,12 +74,22 @@ func connect(ctx context.Context, directURL, infoPath string) (*client, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
-	health, err := call[struct{ Status string }](ctx, c, "/health", nil)
+	health, err := call[struct {
+		Status   string `json:"status"`
+		ServerID string `json:"server_id"`
+		Auth     string `json:"auth"`
+	}](ctx, c, "/health", nil)
 	if err != nil {
 		return nil, fmt.Errorf("could not verify the Famo API: %w", err)
 	}
 	if health.Status != "ok" {
 		return nil, errors.New("could not verify the Famo API health response")
+	}
+	// Servers that predate access tokens don't report an auth scheme.
+	c.authRequired = health.Auth != ""
+	c.serverID = health.ServerID
+	if c.authRequired && c.serverID == "" {
+		return nil, errors.New("the Famo API did not report a server ID")
 	}
 	return c, nil
 }
@@ -101,6 +116,9 @@ func call[T any](ctx context.Context, c *client, path string, body any) (T, erro
 	if c.instanceID != "" {
 		req.Header.Set(agent.InstanceHeader, c.instanceID)
 	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return result, err
@@ -112,12 +130,13 @@ func call[T any](ctx context.Context, c *client, path string, body any) (T, erro
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var data struct {
 			Error string `json:"error"`
+			Code  string `json:"code"`
 		}
 		_ = json.NewDecoder(resp.Body).Decode(&data)
 		if data.Error == "" {
 			data.Error = resp.Status
 		}
-		return result, &responseError{Status: resp.StatusCode, Message: data.Error}
+		return result, &responseError{Status: resp.StatusCode, Message: data.Error, Code: data.Code}
 	}
 	err = json.NewDecoder(resp.Body).Decode(&result)
 	return result, err
