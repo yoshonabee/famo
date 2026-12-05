@@ -43,16 +43,24 @@ type action struct {
 const usage = `Usage: famo-agent [--api-info PATH | --url URL] COMMAND
   today [--date YYYY-MM-DD]              List unfinished tasks and workspace
   context ID                             Read a task and its workspace
-  add --title TEXT [--date YYYY-MM-DD]    Create a task (undated by default)
+  projects                               List Projects
+  add --title TEXT [--date YYYY-MM-DD] [--project ID|NAME]
+                                         Create a task (undated by default)
   update ID --version N [--description TEXT] [--link URL]...
                                          Update notes or append links
   complete ID --version N                Mark a task complete
+  mcp                                    Run a stdio MCP server with the same tools
   cli install | uninstall                 Manage the command in ~/.local/bin
   skill install [--dir DIR]               Install the Famo skill
 `
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	result, err := run(ctx, args)
+	return RunIO(ctx, args, os.Stdin, stdout, stderr)
+}
+
+// RunIO is Run with an explicit standard input, which the MCP server reads.
+func RunIO(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	result, err := run(ctx, args, stdin, stdout)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -77,7 +85,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
-func run(ctx context.Context, args []string) (any, error) {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) (any, error) {
 	flags := commandFlags(agent.CLIName)
 	directURL := flags.String("url", "", "explicit loopback API URL")
 	infoPath := flags.String("api-info", "", "desktop API discovery file")
@@ -96,7 +104,16 @@ func run(ctx context.Context, args []string) (any, error) {
 		return installCLI(args)
 	case "skill":
 		return installSkill(args)
-	case "today", "context", "add", "update", "complete":
+	case "mcp":
+		flags := commandFlags("mcp")
+		if err := parseFlags(flags, args); err != nil {
+			return nil, err
+		}
+		server := newMCPServer(func(ctx context.Context) (*client, error) {
+			return connect(ctx, *directURL, *infoPath)
+		})
+		return nil, server.serve(ctx, stdin, stdout)
+	case "today", "context", "projects", "add", "update", "complete":
 		if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 			return nil, flag.ErrHelp
 		}
@@ -119,90 +136,59 @@ func runTaskCommand(ctx context.Context, c *client, command string, args []strin
 		if err := parseFlags(flags, args); err != nil {
 			return nil, err
 		}
-		if _, err := time.Parse(time.DateOnly, *date); err != nil || strings.HasPrefix(*date, "0000-") {
-			return nil, errors.New("date must be a valid YYYY-MM-DD")
-		}
-		workspace, err := readWorkspace(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		tasks, err := call[[]task](ctx, c, "/tasks", nil)
-		if err != nil {
-			return nil, err
-		}
-		today := make([]task, 0)
-		for _, task := range tasks {
-			if task.ScheduledDate == *date && task.CompletedAt == nil {
-				today = append(today, task)
-			}
-		}
-		return struct {
-			Date      string          `json:"date"`
-			Workspace agent.Workspace `json:"workspace"`
-			Tasks     []task          `json:"tasks"`
-		}{*date, workspace, today}, nil
+		return listToday(ctx, c, *date)
 	case "context":
 		if len(args) != 1 || args[0] == "" || strings.HasPrefix(args[0], "-") {
 			return nil, errors.New("usage: famo-agent context ID")
 		}
-		current, err := call[struct {
-			task
-			Workspace *agent.Workspace `json:"workspace"`
-		}](ctx, c, taskPath(args[0])+"/context", nil)
-		if err != nil {
+		return taskContext(ctx, c, args[0])
+	case "projects":
+		if err := parseFlags(flags, args); err != nil {
 			return nil, err
 		}
-		if current.Workspace == nil {
-			// Older API versions return the task alone and only support a global workspace.
-			workspace, err := readWorkspace(ctx, c)
-			if err != nil {
-				return nil, err
-			}
-			current.Workspace = &workspace
-		}
-		return struct {
-			Task      task            `json:"task"`
-			Workspace agent.Workspace `json:"workspace"`
-		}{current.task, *current.Workspace}, nil
+		return listProjects(ctx, c)
 	case "add":
 		title := flags.String("title", "", "task title")
 		date := flags.String("date", "", "scheduled date")
+		projectRef := flags.String("project", "", "Project ID or name")
 		if err := parseFlags(flags, args); err != nil {
 			return nil, err
 		}
 		if strings.TrimSpace(*title) == "" {
 			return nil, errors.New("add requires --title")
 		}
-		return call[task](ctx, c, "/tasks", map[string]string{
-			"title": *title, "scheduled_date": *date,
-		})
+		return addTask(ctx, c, *title, *date, *projectRef)
 	case "update", "complete":
 		if len(args) == 0 || args[0] == "" || strings.HasPrefix(args[0], "-") {
 			return nil, fmt.Errorf("%s requires a task ID before its flags", command)
 		}
-		a := action{Op: "complete_task"}
-		flags.IntVar(&a.Version, "version", 0, "current task version")
+		var version int
+		var description *string
+		var links []string
+		flags.IntVar(&version, "version", 0, "current task version")
 		if command == "update" {
-			a.Op = "update"
 			flags.Func("description", "replace task notes (empty clears notes)", func(value string) error {
-				a.Description = &value
+				description = &value
 				return nil
 			})
 			flags.Func("link", "append URL (repeatable)", func(value string) error {
-				a.Links = append(a.Links, map[string]string{"url": value})
+				links = append(links, value)
 				return nil
 			})
 		}
 		if err := parseFlags(flags, args[1:]); err != nil {
 			return nil, err
 		}
-		if a.Version < 1 {
+		if version < 1 {
 			return nil, errors.New("provide the current task version with --version")
 		}
-		if command == "update" && a.Description == nil && len(a.Links) == 0 {
+		if command == "complete" {
+			return completeTask(ctx, c, args[0], version)
+		}
+		if description == nil && len(links) == 0 {
 			return nil, errors.New("update requires --description or --link")
 		}
-		return call[task](ctx, c, taskPath(args[0])+"/actions", a)
+		return updateTask(ctx, c, args[0], version, description, links)
 	}
 	return nil, fmt.Errorf("unknown task command %q", command)
 }
