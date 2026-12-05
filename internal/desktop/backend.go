@@ -277,9 +277,7 @@ func (b *Backend) observeSyncWrites(next http.Handler) http.Handler {
 }
 
 func listenAPI(addr string) (net.Listener, error) {
-	host, _, err := net.SplitHostPort(addr)
-	ip := net.ParseIP(host)
-	if err != nil || ip == nil || !ip.IsLoopback() {
+	if !agent.IsLoopbackListenAddr(addr) {
 		return nil, errors.New("Agent API 必須使用 loopback IP，例如 127.0.0.1:8787")
 	}
 	listener, err := net.Listen("tcp", addr)

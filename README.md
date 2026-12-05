@@ -126,6 +126,8 @@ make build
 ./bin/famo -db /absolute/path/famo.db -addr 127.0.0.1:8787
 ```
 
+`-addr` 預設只接受 loopback 位址；若要監聽其他位址，必須明確加上 `-allow-remote`（啟動時會顯示警告，Famo 本身沒有身分驗證）。開發時 `make dev-api` 會加上 `-dev`，才接受 Vite 開發伺服器（`http://localhost:5173`）的來源。
+
 正式執行檔已內嵌前端，搬動時不必搬動 Node.js 或 `web/dist`。修改程式後需重新執行 `make build` 並重新啟動程式。
 
 ### macOS 桌面版

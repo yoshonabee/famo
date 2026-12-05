@@ -13,7 +13,7 @@ run-desktop: desktop
 run: build
 	./bin/famo
 dev-api:
-	go run ./cmd/famo
+	go run ./cmd/famo -dev
 dev-web:
 	cd web && npm run dev
 deploy-sync:

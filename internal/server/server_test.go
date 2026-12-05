@@ -92,7 +92,8 @@ func TestLocalAccessGuards(t *testing.T) {
 		{"evil.example", "", "application/json", 403},
 		{"localhost:8787", "https://evil.example", "application/json", 403},
 		{"localhost:8787", "http://localhost:8787", "text/plain", 415},
-		{"localhost:8787", "http://localhost:5173", "application/json", 201},
+		{"localhost:8787", "http://localhost:5173", "application/json", 403},
+		{"localhost:8787", "http://127.0.0.1:5173", "application/json", 403},
 	} {
 		r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(`{"title":"test"}`))
 		r.Host = tc.host
@@ -103,6 +104,54 @@ func TestLocalAccessGuards(t *testing.T) {
 		if w.Code != tc.status {
 			t.Errorf("%+v: got %d", tc, w.Code)
 		}
+	}
+}
+
+func TestDevOriginOnlyInDevMode(t *testing.T) {
+	store, err := tasks.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	h := NewDev(store, fstest.MapFS{})
+	for origin, want := range map[string]int{
+		"http://localhost:5173": 201,
+		"http://127.0.0.1:5173": 201,
+		"http://localhost:8787": 201,
+		"https://evil.example":  403,
+		"http://localhost:5174": 403,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/api/tasks", strings.NewReader(`{"title":"test"}`))
+		r.Host = "localhost:8787"
+		r.Header.Set("Origin", origin)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Errorf("origin %s: got %d, want %d", origin, w.Code, want)
+		}
+	}
+}
+
+func TestStaticContentSecurityPolicy(t *testing.T) {
+	store, err := tasks.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	h := New(store, fstest.MapFS{"index.html": {Data: []byte("<html>Famo</html>")}})
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.Host = "127.0.0.1:8787"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	csp := w.Header().Get("Content-Security-Policy")
+	for _, want := range []string{"script-src 'self'", "default-src 'self'", "connect-src 'self'", "object-src 'none'", "frame-ancestors 'none'"} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("CSP %q missing %q", csp, want)
+		}
+	}
+	if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
+		t.Errorf("CSP too permissive: %q", csp)
 	}
 }
 
