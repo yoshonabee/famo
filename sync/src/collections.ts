@@ -15,19 +15,14 @@ interface Board {
   project_ids: string[]
 }
 
-interface Collections {
+export interface Collections {
   projects: Project[]
   boards: Board[]
 }
 
-interface CollectionsOperation extends Collections {
+export interface CollectionsOperation extends Collections {
   operation_id: string
   base_version: number
-}
-
-interface CollectionRow {
-  version: number
-  document: string
 }
 
 const boardIcons = new Set([
@@ -161,73 +156,4 @@ export function parseCollectionsOperation(
     projects: projects.sort(byID),
     boards: boards.sort(byID),
   }
-}
-
-function snapshot(row: CollectionRow | null) {
-  if (!row) return { version: 0, projects: [], boards: [] }
-  return { version: row.version, ...(JSON.parse(row.document) as Collections) }
-}
-
-function latest(db: D1Database, accountID: string) {
-  return db
-    .prepare(
-      `SELECT version, document FROM sync_collections
-       WHERE account_id = ? ORDER BY version DESC LIMIT 1`,
-    )
-    .bind(accountID)
-}
-
-export async function getCollections(db: D1Database, accountID: string) {
-  return snapshot(await latest(db, accountID).first<CollectionRow>())
-}
-
-export async function pushCollections(
-  db: D1Database,
-  accountID: string,
-  operation: CollectionsOperation,
-) {
-  const {
-    operation_id: operationID,
-    base_version: baseVersion,
-    projects,
-    boards,
-  } = operation
-  const document = JSON.stringify({ projects, boards })
-  const version = baseVersion + 1
-  // The same immutable row records the accepted snapshot and its receipt.
-  // D1 executes the guarded write and both reads in one transaction.
-  const [, receipts, current] = await db.batch<CollectionRow>([
-    db
-      .prepare(
-        `INSERT INTO sync_collections (account_id, version, operation_id, document)
-         SELECT ?1, ?2, ?3, ?4
-         WHERE NOT EXISTS (
-           SELECT 1 FROM sync_collections WHERE account_id = ?1 AND operation_id = ?3
-         ) AND COALESCE((
-           SELECT MAX(version) FROM sync_collections WHERE account_id = ?1
-         ), 0) = ?5`,
-      )
-      .bind(accountID, version, operationID, document, baseVersion),
-    db
-      .prepare(
-        `SELECT version, document FROM sync_collections
-         WHERE account_id = ? AND operation_id = ?`,
-      )
-      .bind(accountID, operationID),
-    latest(db, accountID),
-  ])
-  const receipt = receipts.results[0]
-  if (receipt) {
-    if (receipt.version !== version || receipt.document !== document) {
-      return {
-        status: 400,
-        body: { error: 'Operation ID already used' },
-      } as const
-    }
-    return { status: 200, body: snapshot(receipt) } as const
-  }
-  return {
-    status: 409,
-    body: { current: snapshot(current.results[0] ?? null) },
-  } as const
 }

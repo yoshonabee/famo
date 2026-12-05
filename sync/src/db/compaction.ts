@@ -1,4 +1,5 @@
-import type { Retention } from './settings'
+import type { Retention } from '../settings'
+import type { Statements } from './statements'
 
 // Each pass is bounded so a large backlog spreads over several writes.
 const COMPACTION_BATCH = 5000
@@ -16,19 +17,19 @@ const KEPT_COLLECTION_VERSIONS = 50
  *   purged sequence; a client whose cursor is below it must resync from 0.
  */
 export async function compact(
-  db: D1Database,
-  accountID: string,
+  s: Statements,
   retention: Retention,
   now = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
-  const claimed = await db
+  const claimed = await s
     .prepare(
       `INSERT INTO sync_accounts (account_id, compacted_at) VALUES (?1, ?2)
        ON CONFLICT (account_id) DO UPDATE SET compacted_at = excluded.compacted_at
        WHERE compacted_at <= ?2 - ?3
        RETURNING account_id`,
+      now,
+      retention.intervalSeconds,
     )
-    .bind(accountID, now, retention.intervalSeconds)
     .first()
   if (!claimed) return false
 
@@ -40,24 +41,21 @@ export async function compact(
     WHERE t.account_id = ?1 AND t.deleted = 1 AND c.created_at < ?2
     ORDER BY t.sequence LIMIT ${COMPACTION_BATCH}
   `
-  await db.batch([
+  await s.batch([
     // Raise the horizon before the tombstones disappear, in one transaction.
-    db
-      .prepare(
-        `UPDATE sync_accounts SET compacted_through = max(compacted_through,
-           COALESCE((SELECT max(sequence) FROM (${purgedTombstones})), 0))
-         WHERE account_id = ?1`,
-      )
-      .bind(accountID, tombstoneCutoff),
-    db
-      .prepare(
-        `DELETE FROM sync_tasks WHERE account_id = ?1 AND task_id IN (
-           SELECT task_id FROM (${purgedTombstones}))`,
-      )
-      .bind(accountID, tombstoneCutoff),
-    db
-      .prepare(
-        `DELETE FROM sync_changes WHERE sequence IN (
+    s.prepare(
+      `UPDATE sync_accounts SET compacted_through = max(compacted_through,
+         COALESCE((SELECT max(sequence) FROM (${purgedTombstones})), 0))
+       WHERE account_id = ?1`,
+      tombstoneCutoff,
+    ),
+    s.prepare(
+      `DELETE FROM sync_tasks WHERE account_id = ?1 AND task_id IN (
+         SELECT task_id FROM (${purgedTombstones}))`,
+      tombstoneCutoff,
+    ),
+    s.prepare(
+      `DELETE FROM sync_changes WHERE sequence IN (
            SELECT c.sequence FROM sync_changes c
            WHERE c.account_id = ?1 AND c.created_at < ?2
              AND NOT EXISTS (
@@ -66,15 +64,13 @@ export async function compact(
                  AND t.sequence = c.sequence
              )
            LIMIT ${COMPACTION_BATCH})`,
-      )
-      .bind(accountID, changeCutoff),
-    db
-      .prepare(
-        `DELETE FROM sync_collections WHERE account_id = ?1 AND version <= (
-           SELECT max(version) FROM sync_collections WHERE account_id = ?1
-         ) - ${KEPT_COLLECTION_VERSIONS}`,
-      )
-      .bind(accountID),
+      changeCutoff,
+    ),
+    s.prepare(
+      `DELETE FROM sync_collections WHERE account_id = ?1 AND version <= (
+         SELECT max(version) FROM sync_collections WHERE account_id = ?1
+       ) - ${KEPT_COLLECTION_VERSIONS}`,
+    ),
   ])
   return true
 }

@@ -267,6 +267,117 @@
         "code": "resync_required",
         "horizon": 3
       }
+    },
+    "invalid_token": {
+      "status": 401,
+      "headers": {
+        "WWW-Authenticate": "Bearer error=\"invalid_token\""
+      },
+      "body": {
+        "error": "Invalid or expired token",
+        "code": "invalid_token"
+      }
+    },
+    "sync_not_allowed": {
+      "status": 403,
+      "body": {
+        "error": "Sync is not allowed for this account",
+        "code": "sync_not_allowed",
+        "until": 1798761600000
+      }
+    },
+    "auth_unavailable": {
+      "status": 503,
+      "headers": {
+        "Retry-After": "5"
+      },
+      "body": {
+        "error": "Token verification is unavailable",
+        "code": "auth_unavailable"
+      }
     }
-  }
+  },
+  "auth_cases": [
+    {
+      "name": "sync allowed without an end",
+      "verify": {
+        "sync": {
+          "allowed": true,
+          "until": null
+        }
+      },
+      "status": 200
+    },
+    {
+      "name": "sync allowed until a later time",
+      "verify": {
+        "sync": {
+          "allowed": true,
+          "until_offset_ms": 3600000
+        }
+      },
+      "status": 200
+    },
+    {
+      "name": "sync not allowed",
+      "verify": {
+        "sync": {
+          "allowed": false,
+          "until": null
+        }
+      },
+      "status": 403,
+      "code": "sync_not_allowed"
+    },
+    {
+      "name": "sync not allowed with a later time",
+      "verify": {
+        "sync": {
+          "allowed": false,
+          "until_offset_ms": 3600000
+        }
+      },
+      "status": 403,
+      "code": "sync_not_allowed"
+    },
+    {
+      "name": "sync allowance has ended",
+      "verify": {
+        "sync": {
+          "allowed": true,
+          "until_offset_ms": -1000
+        }
+      },
+      "status": 403,
+      "code": "sync_not_allowed"
+    },
+    {
+      "name": "token has expired",
+      "verify": {
+        "expires_offset_ms": -1000
+      },
+      "status": 401,
+      "code": "invalid_token"
+    },
+    {
+      "name": "verifier rejects the token",
+      "verify": null,
+      "status": 401,
+      "code": "invalid_token"
+    },
+    {
+      "name": "verifier returns a malformed account ID",
+      "verify": {
+        "accountID": "not an id"
+      },
+      "status": 503,
+      "code": "auth_unavailable"
+    },
+    {
+      "name": "verifier fails",
+      "verify": "throw",
+      "status": 503,
+      "code": "auth_unavailable"
+    }
+  ]
 }

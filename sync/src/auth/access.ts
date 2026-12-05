@@ -1,4 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { isID } from '../protocol'
+import { ACCESS_DENIED, ALWAYS_ALLOWED } from './types'
+import type { Authenticator, AuthFailure, Identity } from './types'
 
 export interface AccessBindings {
   ACCESS_HOST?: string
@@ -8,55 +11,29 @@ export interface AccessBindings {
   ACCESS_EMAIL?: string
   ACCESS_SERVICE_CLIENT_ID?: string
   ACCESS_ACCOUNT_ID?: string
-  LOCAL_SYNC_TOKEN?: string
-}
-
-interface Identity {
-  accountID: string
-  service: boolean
-  expiresAt?: number
 }
 
 let keys:
   { issuer: string; jwks: ReturnType<typeof createRemoteJWKSet> } | undefined
 
-export async function authorize(
+/**
+ * Cloudflare Access mode: one deployment serves one account. The browser
+ * identity and the service token identity both map to ACCESS_ACCOUNT_ID.
+ */
+export function accessAuthenticator(env: AccessBindings): Authenticator {
+  return {
+    mode: 'access',
+    servesWeb: true,
+    authenticate: (request, api) => authorize(request, env, api),
+  }
+}
+
+async function authorize(
   request: Request,
   env: AccessBindings,
   api: boolean,
-): Promise<Identity | null> {
+): Promise<Identity | AuthFailure> {
   const url = new URL(request.url)
-  if (
-    !env.ACCESS_HOST &&
-    !env.ACCESS_ISSUER &&
-    !env.ACCESS_AUDIENCE &&
-    !env.ACCESS_SYNC_AUDIENCE &&
-    !env.ACCESS_EMAIL &&
-    !env.ACCESS_SERVICE_CLIENT_ID &&
-    !env.ACCESS_ACCOUNT_ID &&
-    env.LOCAL_SYNC_TOKEN
-  ) {
-    if (!['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)) return null
-    const auth = request.headers.get('Authorization')
-    if (api && auth !== null) {
-      return auth === `Bearer ${env.LOCAL_SYNC_TOKEN}`
-        ? { accountID: 'personal', service: true }
-        : null
-    }
-    // Chromium omits Sec-Fetch-Site on a loopback WebSocket handshake.
-    const sameOriginSocket =
-      url.pathname === '/api/sync/events' &&
-      request.headers.get('Upgrade')?.toLowerCase() === 'websocket' &&
-      request.headers.get('Origin') === url.origin
-    if (
-      api &&
-      request.headers.get('Sec-Fetch-Site') !== 'same-origin' &&
-      !sameOriginSocket
-    )
-      return null
-    return { accountID: 'personal', service: false }
-  }
-
   const {
     ACCESS_ISSUER: issuer,
     ACCESS_AUDIENCE: audience,
@@ -72,13 +49,12 @@ export async function authorize(
     !/^https:\/\/[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com$/.test(issuer) ||
     !audience ||
     !email ||
-    !accountID ||
-    !/^[A-Za-z0-9_-]{1,128}$/.test(accountID)
+    !isID(accountID)
   )
-    return null
+    return ACCESS_DENIED
 
   const assertion = request.headers.get('Cf-Access-Jwt-Assertion')
-  if (!assertion) return null
+  if (!assertion) return ACCESS_DENIED
 
   try {
     if (keys?.issuer !== issuer) {
@@ -93,7 +69,8 @@ export async function authorize(
       algorithms: ['RS256'],
       requiredClaims: ['exp', 'iat'],
     })
-    if (payload.type !== 'app' || payload.exp === undefined) return null
+    if (payload.type !== 'app' || payload.exp === undefined)
+      return ACCESS_DENIED
     const expiresAt = payload.exp * 1000
     if (payload.common_name !== undefined) {
       if (
@@ -102,19 +79,19 @@ export async function authorize(
         payload.common_name !== clientID ||
         (apiAudience && !hasAudience(payload.aud, apiAudience))
       )
-        return null
-      return { accountID, service: true, expiresAt }
+        return ACCESS_DENIED
+      return { accountID, service: true, expiresAt, sync: ALWAYS_ALLOWED }
     }
     if (
       typeof payload.email === 'string' &&
       payload.email.toLowerCase() === email.toLowerCase()
     ) {
-      return { accountID, service: false, expiresAt }
+      return { accountID, service: false, expiresAt, sync: ALWAYS_ALLOWED }
     }
   } catch {
     // Requests with an invalid assertion or unavailable signing keys fail closed.
   }
-  return null
+  return ACCESS_DENIED
 }
 
 function hasAudience(

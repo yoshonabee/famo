@@ -1,15 +1,18 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { Context, MiddlewareHandler } from 'hono'
-import { authorize } from './access'
-import { SyncEvents, type SyncEvent } from './events'
+import { SyncAdmin } from './admin'
 import {
-  getCollections,
-  parseCollectionsOperation,
-  pushCollections,
-} from './collections'
-import type { AccessBindings } from './access'
-import { compact } from './compaction'
+  isFailure,
+  selectAuthenticator,
+  syncAllowed,
+  syncNotAllowed,
+} from './auth'
+import type { AuthBindings, AuthFailure, Identity } from './auth'
+import { parseCollectionsOperation } from './collections'
+import { DEFAULT_PULL_LIMIT, MAX_PULL_LIMIT, openAccount } from './db'
+import type { AccountScope, DatabaseBindings } from './db'
+import { SyncEvents, type SyncEvent } from './events'
 import {
   collectionsLimitViolation,
   limitExceeded,
@@ -27,45 +30,57 @@ import {
   parseOperations,
 } from './protocol'
 import type { Operation } from './protocol'
-import {
-  DEFAULT_PULL_LIMIT,
-  MAX_PULL_LIMIT,
-  pull,
-  push,
-  pushBatch,
-} from './store'
 
-export { SyncEvents }
+export { SyncAdmin, SyncEvents }
 
 type Env = {
-  Bindings: AccessBindings &
+  Bindings: AuthBindings &
+    DatabaseBindings &
     RateLimitBindings &
     SettingsBindings & {
-      DB: D1Database
       ASSETS?: Fetcher
       SYNC_EVENTS?: DurableObjectNamespace
       MIN_WEB_PROTOCOL?: string
     }
-  Variables: { accountID: string }
+  Variables: { accountID: string; scope: AccountScope }
 }
 
 const sync = new Hono<Env>()
+
+function denied(c: Context<Env>, failure: AuthFailure) {
+  for (const [name, value] of Object.entries(failure.headers ?? {}))
+    c.header(name, value)
+  return c.json(failure.body, failure.status)
+}
+
+// Applies the checks shared by every sync API request, including the
+// WebSocket handshake. Returns a response when the request must stop.
+function checkIdentity(
+  c: Context<Env>,
+  identity: Identity,
+  advertisedProtocol?: string,
+) {
+  const expected = c.req.header('X-Famo-Sync-Account')
+  if (expected !== undefined && expected !== identity.accountID) {
+    return c.json({ error: 'Unexpected sync account' }, 403)
+  }
+  c.header('X-Famo-Sync-Account', identity.accountID)
+  if (!syncAllowed(identity.sync))
+    return c.json(syncNotAllowed(identity.sync), 403)
+  return checkWebProtocol(c, identity.service, advertisedProtocol)
+}
 
 const requireAccess =
   (api: boolean): MiddlewareHandler<Env> =>
   async (c, next) => {
     c.header('Cache-Control', 'no-store')
-    const identity = await authorize(c.req.raw, c.env, api)
-    if (!identity) return c.json({ error: 'Access denied' }, 403)
+    const result = await selectAuthenticator(c.env).authenticate(c.req.raw, api)
+    if (isFailure(result)) return denied(c, result)
+    const identity = result
 
     if (api) {
-      const expected = c.req.header('X-Famo-Sync-Account')
-      if (expected !== undefined && expected !== identity.accountID) {
-        return c.json({ error: 'Unexpected sync account' }, 403)
-      }
-      c.header('X-Famo-Sync-Account', identity.accountID)
-      const upgrade = checkWebProtocol(c, identity.service)
-      if (upgrade) return upgrade
+      const stop = checkIdentity(c, identity)
+      if (stop) return stop
     }
 
     if (c.req.method === 'POST' && !identity.service) {
@@ -76,6 +91,7 @@ const requireAccess =
       }
     }
     c.set('accountID', identity.accountID)
+    c.set('scope', openAccount(c.env, identity.accountID))
     await next()
   }
 
@@ -99,9 +115,12 @@ const syncAPI = [limitByAddress, requireAccess(true), limitByAccount] as const
 
 function compactLater(c: Context<Env>) {
   c.executionCtx.waitUntil(
-    compact(c.env.DB, c.get('accountID'), retention(c.env)).catch(() => {
-      console.error('Famo sync compaction failed')
-    }),
+    c
+      .get('scope')
+      .compact(retention(c.env))
+      .catch(() => {
+        console.error('Famo sync compaction failed')
+      }),
   )
 }
 
@@ -139,36 +158,35 @@ function publish(c: Context<Env>, event: SyncEvent) {
   )
 }
 
-sync.get('/events', async (c) => {
-  const identity = await authorize(c.req.raw, c.env, true)
-  const expected = c.req.header('X-Famo-Sync-Account')
-  if (
-    !identity ||
-    (expected !== undefined && expected !== identity.accountID) ||
-    (!identity.service && c.req.header('Origin') !== new URL(c.req.url).origin)
-  )
+sync.get('/events', limitByAddress, async (c) => {
+  const result = await selectAuthenticator(c.env).authenticate(c.req.raw, true)
+  if (isFailure(result)) return denied(c, result)
+  const identity = result
+  if (!identity.service && c.req.header('Origin') !== new URL(c.req.url).origin)
     return c.json({ error: 'Access denied' }, 403)
-
-  const upgrade = checkWebProtocol(
-    c,
-    identity.service,
-    c.req.query('protocol') ?? '0',
-  )
-  if (upgrade) return upgrade
+  const stop = checkIdentity(c, identity, c.req.query('protocol') ?? '0')
+  if (stop) return stop
   if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket')
     return c.json({ error: 'Expected a WebSocket connection' }, 400)
   const events = c.env.SYNC_EVENTS
   if (!events) return c.notFound()
 
+  // The subscription ends when the credential expires or sync stops being
+  // allowed, whichever comes first.
+  const expiresAt = Math.min(
+    identity.expiresAt ?? Number.MAX_SAFE_INTEGER,
+    identity.sync.until ?? Number.MAX_SAFE_INTEGER,
+  )
   return events
     .getByName(identity.accountID)
     .fetch('https://events.internal/', {
       headers: {
         Upgrade: 'websocket',
         'X-Famo-Sync-Account': identity.accountID,
-        'X-Famo-Session-Expiry': String(
-          identity.expiresAt ?? Number.MAX_SAFE_INTEGER,
-        ),
+        'X-Famo-Session-Expiry': String(expiresAt),
+        ...(identity.sessionID
+          ? { 'X-Famo-Session-ID': identity.sessionID }
+          : {}),
       },
     })
 })
@@ -190,7 +208,7 @@ sync.get('/pull', ...syncAPI, async (c) => {
       // A missing build ID should not interrupt sync.
     }
   }
-  const result = await pull(c.env.DB, c.get('accountID'), after, limit)
+  const result = await c.get('scope').pull(after, limit)
   return c.json(result.body, result.status)
 })
 
@@ -214,12 +232,7 @@ sync.post(
     if (taskTooLarge(operation)) {
       return c.json({ error: 'Task is too large to sync' }, 413)
     }
-    const result = await push(
-      c.env.DB,
-      c.get('accountID'),
-      operation,
-      quotas(c.env),
-    )
+    const result = await c.get('scope').push(operation, quotas(c.env))
     if (result.status === 200) {
       publish(c, { type: 'tasks', sequence: result.body.change.sequence })
       compactLater(c)
@@ -250,12 +263,7 @@ sync.post(
     if (operations.some(taskTooLarge)) {
       return c.json({ error: 'Task is too large to sync' }, 413)
     }
-    const result = await pushBatch(
-      c.env.DB,
-      c.get('accountID'),
-      operations,
-      quotas(c.env),
-    )
+    const result = await c.get('scope').pushBatch(operations, quotas(c.env))
     if (result.status === 200) {
       const sequence = Math.max(
         ...result.body.changes.map((change) => change.sequence),
@@ -268,7 +276,7 @@ sync.post(
 )
 
 sync.get('/collections', ...syncAPI, async (c) => {
-  return c.json(await getCollections(c.env.DB, c.get('accountID')))
+  return c.json(await c.get('scope').collections())
 })
 
 sync.post(
@@ -292,11 +300,7 @@ sync.post(
       return c.json(quotaExceeded('projects', limits.projects), 422)
     if (limits.boards > 0 && operation.boards.length > limits.boards)
       return c.json(quotaExceeded('boards', limits.boards), 422)
-    const result = await pushCollections(
-      c.env.DB,
-      c.get('accountID'),
-      operation,
-    )
+    const result = await c.get('scope').pushCollections(operation)
     if (result.status === 200) {
       publish(c, { type: 'collections', version: result.body.version })
       compactLater(c)
@@ -322,7 +326,13 @@ app.route('/api/sync', sync)
 app.all('/api/*', requireAccess(false), (c) =>
   c.json({ error: 'Not found' }, 404),
 )
-app.get('*', requireAccess(false), async (c) => {
+// Deployments whose authenticator has no browser identity serve no web app.
+const servesWeb: MiddlewareHandler<Env> = async (c, next) => {
+  if (!selectAuthenticator(c.env).servesWeb)
+    return c.json({ error: 'Not found' }, 404)
+  await next()
+}
+app.get('*', servesWeb, requireAccess(false), async (c) => {
   if (!c.env.ASSETS) return c.notFound()
   const asset = await c.env.ASSETS.fetch(c.req.raw)
   const response = new Response(asset.body, asset)

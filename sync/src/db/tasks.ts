@@ -1,9 +1,10 @@
-import { quotaExceeded } from './limits'
-import type { Change, Operation } from './protocol'
-import { MAX_BATCH_BYTES } from './protocol'
-import type { Quotas } from './settings'
+import { quotaExceeded } from '../limits'
+import type { Change, Operation } from '../protocol'
+import { MAX_BATCH_BYTES } from '../protocol'
+import type { Quotas } from '../settings'
+import type { Statements } from './statements'
 
-interface DocumentRow {
+export interface DocumentRow {
   sequence: number
   document: string
 }
@@ -12,23 +13,17 @@ export const DEFAULT_PULL_LIMIT = 20
 export const MAX_PULL_LIMIT = 1000
 const PAGE_BYTES = 4 * 1024 * 1024
 
-export async function pull(
-  db: D1Database,
-  accountID: string,
-  after: number,
-  limit: number,
-) {
-  const [page, account] = await db.batch<
+export async function pull(s: Statements, after: number, limit: number) {
+  const [page, account] = await s.batch<
     DocumentRow & { candidate_count: number; compacted_through: number }
   >([
-    db
-      .prepare(
-        `
+    s.prepare(
+      `
     WITH candidates AS (
       SELECT sequence, length(CAST(document AS BLOB)) AS document_bytes
       FROM sync_changes
-      WHERE account_id = ? AND sequence > ?
-      ORDER BY sequence LIMIT ?
+      WHERE account_id = ?1 AND sequence > ?2
+      ORDER BY sequence LIMIT ?3
     ), sized AS (
       SELECT sequence, count(*) OVER () AS candidate_count,
         row_number() OVER (ORDER BY sequence) AS row_number,
@@ -36,19 +31,20 @@ export async function pull(
       FROM candidates
     ), page AS (
       SELECT sequence, candidate_count FROM sized
-      WHERE row_number <= ? AND cumulative_bytes <= ?
+      WHERE row_number <= ?4 AND cumulative_bytes <= ?5
     )
     SELECT changes.sequence, changes.document, page.candidate_count
     FROM page JOIN sync_changes changes ON changes.sequence = page.sequence
     ORDER BY changes.sequence
   `,
-      )
-      .bind(accountID, after, limit + 1, limit, PAGE_BYTES),
-    db
-      .prepare(
-        'SELECT compacted_through FROM sync_accounts WHERE account_id = ?',
-      )
-      .bind(accountID),
+      after,
+      limit + 1,
+      limit,
+      PAGE_BYTES,
+    ),
+    s.prepare(
+      'SELECT compacted_through FROM sync_accounts WHERE account_id = ?1',
+    ),
   ])
   // A purged tombstone may lie between the client's cursor and the horizon.
   // Only a full download from cursor 0 can reconcile such a client.
@@ -75,8 +71,7 @@ export async function pull(
 }
 
 export async function push(
-  db: D1Database,
-  accountID: string,
+  s: Statements,
   operation: Operation,
   quotas: Quotas,
 ) {
@@ -93,11 +88,9 @@ export async function push(
   // version in the same statement. Every outcome is read in that transaction.
   // Deletions are always accepted so an account over its quota can shrink.
   const deletion = task.deleted_at === null ? 0 : 1
-  const [, receipt, current, usage] = await db.batch<
-    DocumentRow & AccountUsage
-  >([
-    db
-      .prepare(
+  const [, receipt, current, usage] = await s.batch<DocumentRow & AccountUsage>(
+    [
+      s.prepare(
         `
       INSERT INTO sync_changes (account_id, operation_id, task_id, version, document, created_at)
       SELECT ?1, ?2, ?3, ?4, ?5, unixepoch()
@@ -115,9 +108,6 @@ export async function push(
           SELECT stored_bytes FROM sync_accounts WHERE account_id = ?1
       ), 0) + length(CAST(?5 AS BLOB)) <= ?9)
     `,
-      )
-      .bind(
-        accountID,
         operationID,
         taskID,
         task.version,
@@ -127,23 +117,18 @@ export async function push(
         quotas.tasks,
         quotas.storedBytes,
       ),
-    db
-      .prepare(
-        `
-      SELECT sequence, document FROM sync_changes WHERE account_id = ? AND operation_id = ?
-    `,
-      )
-      .bind(accountID, operationID),
-    db
-      .prepare(
-        `
-      SELECT c.sequence, c.document FROM sync_tasks t JOIN sync_changes c USING (sequence)
-      WHERE t.account_id = ? AND t.task_id = ?
-    `,
-      )
-      .bind(accountID, taskID),
-    accountUsage(db, accountID),
-  ])
+      s.prepare(
+        'SELECT sequence, document FROM sync_changes WHERE account_id = ?1 AND operation_id = ?2',
+        operationID,
+      ),
+      s.prepare(
+        `SELECT c.sequence, c.document FROM sync_tasks t JOIN sync_changes c USING (sequence)
+       WHERE t.account_id = ?1 AND t.task_id = ?2`,
+        taskID,
+      ),
+      accountUsage(s),
+    ],
+  )
   const previous = receipt.results[0]
   if (previous) {
     if (previous.document !== document)
@@ -194,12 +179,10 @@ interface BatchCheck extends AccountUsage {
   new_bytes: number
 }
 
-function accountUsage(db: D1Database, accountID: string) {
-  return db
-    .prepare(
-      'SELECT live_tasks, stored_bytes FROM sync_accounts WHERE account_id = ?',
-    )
-    .bind(accountID)
+function accountUsage(s: Statements) {
+  return s.prepare(
+    'SELECT live_tasks, stored_bytes FROM sync_accounts WHERE account_id = ?1',
+  )
 }
 
 // blocked counts version mismatches and operation IDs that already exist.
@@ -228,8 +211,7 @@ const batchCheck = `
 `
 
 export async function pushBatch(
-  db: D1Database,
-  accountID: string,
+  s: Statements,
   operations: Operation[],
   quotas: Quotas,
 ) {
@@ -242,12 +224,11 @@ export async function pushBatch(
 
   // Materialize the checked rows before the publish trigger updates any task.
   // A single JSON input keeps the parameter count constant for large selections.
-  const [, receipts, checks] = await db.batch<
+  const [, receipts, checks] = await s.batch<
     DocumentRow & { matches: number } & BatchCheck
   >([
-    db
-      .prepare(
-        `
+    s.prepare(
+      `
       WITH incoming AS MATERIALIZED (${batchInput}), ${batchCheck},
       eligible AS MATERIALIZED (
         SELECT * FROM incoming WHERE (SELECT blocked = 0 AND
@@ -259,25 +240,25 @@ export async function pushBatch(
       SELECT ?1, operation_id, task_id, version, document, unixepoch()
       FROM eligible ORDER BY ordinal
     `,
-      )
-      .bind(accountID, input, quotas.tasks, quotas.storedBytes),
-    db
-      .prepare(
-        `
+      input,
+      quotas.tasks,
+      quotas.storedBytes,
+    ),
+    s.prepare(
+      `
       WITH incoming AS (${batchInput})
       SELECT c.sequence, c.document, c.document = i.document AS matches
       FROM incoming i
       JOIN sync_changes c ON c.account_id = ?1 AND c.operation_id = i.operation_id
       ORDER BY i.ordinal
     `,
-      )
-      .bind(accountID, input),
-    db
-      .prepare(
-        `WITH incoming AS MATERIALIZED (${batchInput}), ${batchCheck}
-         SELECT * FROM checks`,
-      )
-      .bind(accountID, input),
+      input,
+    ),
+    s.prepare(
+      `WITH incoming AS MATERIALIZED (${batchInput}), ${batchCheck}
+       SELECT * FROM checks`,
+      input,
+    ),
   ])
   if (receipts.results.some(({ matches }) => !matches))
     return {
@@ -305,7 +286,7 @@ export async function pushBatch(
   } as const
 }
 
-function toChange(row: DocumentRow): Change {
+export function toChange(row: DocumentRow): Change {
   return {
     sequence: row.sequence,
     task: JSON.parse(row.document) as Change['task'],
