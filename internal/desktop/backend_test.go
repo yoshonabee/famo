@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -351,5 +352,68 @@ func TestSyncWakesAfterDesktopAndAgentWrites(t *testing.T) {
 	conflict := waitForStatus(syncclient.StatusConflict)
 	if conflict.UnsyncedCount != 1 || conflict.LastSuccessfulAt == nil || !conflict.LastSuccessfulAt.Equal(*latest.LastSuccessfulAt) {
 		t.Fatalf("conflicting sync details = %+v", conflict)
+	}
+}
+
+func TestSyncDetailsCountConflictsResolvedInTheWindow(t *testing.T) {
+	ctx := t.Context()
+	var notified atomic.Int32
+	backend, err := Start(Config{
+		DBPath:              filepath.Join(t.TempDir(), "famo.db"),
+		onSyncStatusChanged: func() { notified.Add(1) },
+	}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	store := backend.store.Load()
+	if err := store.BindSync(ctx, "https://sync.example.com", "personal"); err != nil {
+		t.Fatal(err)
+	}
+	task, err := store.Create(ctx, tasks.CreateInput{Title: "Shared"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ops, err := store.SyncOperations(ctx, 1)
+	if err != nil || len(ops) != 1 {
+		t.Fatalf("outbox: %v", err)
+	}
+	if _, err := store.AcknowledgeSync(ctx, ops[0]); err != nil {
+		t.Fatal(err)
+	}
+	local, err := store.Act(ctx, task.ID, tasks.Action{Op: "rename", Title: new("Desktop"), Version: task.Version})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending, err := store.SyncOperations(ctx, 1)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("outbox: %v", err)
+	}
+	remote := ops[0].Task
+	remote.Version, remote.Title = 2, "Phone"
+	if err := store.RecordSyncConflict(ctx, pending[0], &remote); err != nil {
+		t.Fatal(err)
+	}
+	backend.setSyncPhase(syncclient.StatusSynced)
+	details, err := backend.syncDetails(ctx)
+	if err != nil || details.Status != syncclient.StatusConflict || details.ConflictCount != 1 {
+		t.Fatalf("details with conflict: %+v, %v", details, err)
+	}
+
+	before := notified.Load()
+	body := fmt.Sprintf(`{"choice":"local","local_version":%d,"remote_version":2}`, local.Version)
+	r := httptest.NewRequest(http.MethodPost, "/api/sync/conflicts/tasks/"+task.ID+"/resolve", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	backend.Handler().ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("resolve in window: %d %s", w.Code, w.Body)
+	}
+	if notified.Load() == before {
+		t.Fatal("resolving did not refresh the sync status")
+	}
+	details, err = backend.syncDetails(ctx)
+	if err != nil || details.ConflictCount != 0 || details.UnsyncedCount != 1 {
+		t.Fatalf("details after resolving: %+v, %v", details, err)
 	}
 }
