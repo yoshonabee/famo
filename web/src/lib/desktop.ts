@@ -212,3 +212,27 @@ export async function openLoginItemSettings() {
   const { Call } = await import('@wailsio/runtime')
   await Call.ByName('famo/internal/desktop.LoginItem.OpenSettings')
 }
+
+export type UpdaterStatus = {
+  available: boolean
+  automatic_checks: boolean
+  can_check: boolean
+  version: string
+}
+
+export async function readUpdaterStatus() {
+  const { Call } = await import('@wailsio/runtime')
+  return (await Call.ByName(
+    'famo/internal/desktop.Updater.Status',
+  )) as UpdaterStatus
+}
+
+export async function setAutomaticUpdateChecks(enabled: boolean) {
+  const { Call } = await import('@wailsio/runtime')
+  await Call.ByName('famo/internal/desktop.Updater.SetAutomaticChecks', enabled)
+}
+
+export async function checkForUpdates() {
+  const { Call } = await import('@wailsio/runtime')
+  await Call.ByName('famo/internal/desktop.Updater.CheckForUpdates')
+}

@@ -702,6 +702,23 @@ export const messages = {
   undatedTaskList: ['未指定日期任務', 'Undated tasks'],
   undatedTasksCount: ['未指定日期（{1}）', 'Undated ({1})'],
   updateCli: ['更新 CLI', 'Update CLI'],
+  updates: ['更新', 'Updates'],
+  updatesAutomaticChecks: ['自動檢查更新', 'Automatically check for updates'],
+  updatesCheckFailed: ['無法檢查更新。', 'Could not check for updates.'],
+  updatesCheckNow: ['立即檢查更新', 'Check for Updates Now'],
+  updatesCurrentVersion: ['目前版本：{1}', 'Current version: {1}'],
+  updatesLoadFailed: [
+    '無法讀取更新設定。',
+    'Could not read the update settings.',
+  ],
+  updatesSaveFailed: [
+    '無法變更更新設定。',
+    'Could not change the update settings.',
+  ],
+  updatesUnavailable: [
+    '此版本未設定自動更新。',
+    'Automatic updates are not configured for this build.',
+  ],
   viewMoreLinks: ['查看其餘 {1} 個連結：{2}', 'View {1} more links for {2}'],
   viewOneMoreLink: ['查看其餘 {1} 個連結：{2}', 'View {1} more link for {2}'],
   workspaceInstructions: [
