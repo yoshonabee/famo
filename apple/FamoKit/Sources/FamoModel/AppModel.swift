@@ -213,7 +213,7 @@ public final class AppModel {
         }
     }
 
-    func runSync(force: Bool) async {
+    public func runSync(force: Bool) async {
         guard let client, !syncing else { return }
         syncing = true
         indicator = .syncing

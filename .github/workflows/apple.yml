@@ -42,6 +42,7 @@ jobs:
           path: apple/FamoKit/.build
           key: famokit-${{ runner.os }}-${{ hashFiles('apple/FamoKit/Package.resolved') }}
       - name: Run FamoKit tests, including the shared protocol cases
+        timeout-minutes: 15
         run: swift test --package-path apple/FamoKit
       - name: Check that iOS strings match the web messages
         run: node apple/scripts/generate-strings.mjs --check

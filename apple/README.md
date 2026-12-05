@@ -19,7 +19,8 @@ apple/
   App/                     App 進入點、資產與 String Catalog（Localizable.xcstrings）
   FamoKit/                 Swift package
     Sources/FamoKit/       資料模型、GRDB schema 與 migration、repository、同步 client
-    Sources/FamoUI/        SwiftUI 畫面與產生的 L10n 存取器
+    Sources/FamoModel/     畫面狀態（AppModel）、示範資料與產生的 L10n 存取器，不依賴 SwiftUI
+    Sources/FamoUI/        SwiftUI 畫面
     Tests/FamoKitTests/    單元測試、共用協定案例、可選的本機 Worker 測試
   scripts/generate-strings.mjs  從 web/src/lib/messages.ts 產生字串
 ```
@@ -118,7 +119,7 @@ FAMO_SYNC_TEST_URL=http://127.0.0.1:8789 FAMO_SYNC_TEST_TOKEN=<test-token> \
 node apple/scripts/generate-strings.mjs
 ```
 
-腳本會產生 `App/Localizable.xcstrings`（英文與繁體中文）和 `FamoKit/Sources/FamoUI/L10n.generated.swift`。`{1}`、`{2}` 轉成 `%1$@`、`%2$@`。`make test` 與 CI 會執行 `--check`，產生的檔案與 messages 不一致時失敗。程式中以 `L10n.today` 這類存取器使用字串，使用不存在的 key 會在編譯時失敗。
+腳本會產生 `App/Localizable.xcstrings`（英文與繁體中文）和 `FamoKit/Sources/FamoModel/L10n.generated.swift`。`{1}`、`{2}` 轉成 `%1$@`、`%2$@`。`make test` 與 CI 會執行 `--check`，產生的檔案與 messages 不一致時失敗。程式中以 `L10n.today` 這類存取器使用字串，使用不存在的 key 會在編譯時失敗。
 
 ## 為什麼用 XcodeGen
 

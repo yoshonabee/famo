@@ -16,7 +16,7 @@ const sourcePath = path.join(root, 'web/src/lib/messages.ts')
 const catalogPath = path.join(root, 'apple/App/Localizable.xcstrings')
 const swiftPath = path.join(
   root,
-  'apple/FamoKit/Sources/FamoUI/L10n.generated.swift',
+  'apple/FamoKit/Sources/FamoModel/L10n.generated.swift',
 )
 
 const { messages } = await import(pathToFileURL(sourcePath).href)

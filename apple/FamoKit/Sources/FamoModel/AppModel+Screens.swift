@@ -40,8 +40,11 @@ extension AppModel {
 
     /// Saves a drag reorder of the full Project list.
     public func moveProjects(from source: IndexSet, to destination: Int) {
-        var ids = projects.map(\.id)
-        ids.move(fromOffsets: source, toOffset: destination)
+        let current = projects.map(\.id)
+        // Same result as SwiftUI's `move(fromOffsets:toOffset:)`.
+        let moved = source.map { current[$0] }
+        var ids = current.enumerated().filter { !source.contains($0.offset) }.map(\.element)
+        ids.insert(contentsOf: moved, at: destination - source.filter { $0 < destination }.count)
         guard ids != projects.map(\.id) else { return }
         write { try store.reorderProjects(ids) }
     }

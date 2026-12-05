@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [
         .library(name: "FamoKit", targets: ["FamoKit"]),
+        .library(name: "FamoModel", targets: ["FamoModel"]),
         .library(name: "FamoUI", targets: ["FamoUI"]),
     ],
     dependencies: [
@@ -18,9 +19,12 @@ let package = Package(
             name: "FamoKit",
             dependencies: [.product(name: "GRDB", package: "GRDB.swift")]
         ),
+        // Screen state (AppModel), demo data, and generated strings. No SwiftUI,
+        // so tests can link it without UI frameworks.
+        .target(name: "FamoModel", dependencies: ["FamoKit"]),
         // SwiftUI screens shared by the iOS app target. Kept in the package so
         // `swift build` type-checks them without an Xcode project.
-        .target(name: "FamoUI", dependencies: ["FamoKit"]),
-        .testTarget(name: "FamoKitTests", dependencies: ["FamoKit", "FamoUI"]),
+        .target(name: "FamoUI", dependencies: ["FamoKit", "FamoModel"]),
+        .testTarget(name: "FamoKitTests", dependencies: ["FamoKit", "FamoModel"]),
     ]
 )

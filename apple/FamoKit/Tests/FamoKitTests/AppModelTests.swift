@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import FamoKit
-@testable import FamoUI
+@testable import FamoModel
 
 @MainActor
 @Suite("App model")
