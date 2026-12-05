@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { AgentPreferences } from '@/components/agent-preferences'
 import { AppearancePreferences } from '@/components/appearance-preferences'
 import { DataCleanupPreferences } from '@/components/data-cleanup-preferences'
+import { DataExportPreferences } from '@/components/data-export-preferences'
+import { DriveBackupPreferences } from '@/components/drive-backup-preferences'
 import { LoginItemPreferences } from '@/components/login-item-preferences'
 import { TodoistImport } from '@/components/todoist-import'
 import { SyncPreferences } from '@/components/sync-preferences'
@@ -105,11 +107,17 @@ export function PreferencesPage({
             </div>
           </section>
           {isDesktop() && <SyncPreferences />}
+          {isDesktop() && (
+            <DriveBackupPreferences
+              active={open && activeSection === 'general'}
+            />
+          )}
           {!isCloudWeb && (
             <section aria-labelledby="preferences-local-data-heading">
               <h3 id="preferences-local-data-heading">{t('localData')}</h3>
               <div className="grid gap-3">
                 <TodoistImport projects={projects} />
+                <DataExportPreferences />
                 <DataCleanupPreferences />
               </div>
             </section>
