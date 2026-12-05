@@ -26,7 +26,7 @@ WebSocket 通知本身不會新增一次進入 Worker 的 HTTP 請求。原始�
 
 ## 本機驗證
 
-準備 Go 1.26.5、Node.js 24 和 Chromium，從專案根目錄執行：
+準備 Go 1.26.11、Node.js 24 和 Chromium，從專案根目錄執行：
 
 ```sh
 npm --prefix web ci
