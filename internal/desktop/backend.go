@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -241,6 +242,8 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 
 	collections := status.Collections
 	details.UnsyncedCount = status.Pending
+	details.LastResync = status.LastResync
+	details.RejectionCodes = rejectionCodes(status)
 	if collections != nil && collections.Pending {
 		details.UnsyncedCount++
 	}
@@ -253,6 +256,23 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 		details.Status = syncclient.StatusPending
 	}
 	return details, nil
+}
+
+func rejectionCodes(status tasks.SyncStatus) []string {
+	codes := []string{}
+	add := func(code string) {
+		if !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	for _, rejection := range status.Rejections {
+		add(rejection.Code)
+	}
+	if status.Collections != nil && status.Collections.Rejection != 0 {
+		add(status.Collections.RejectionCode)
+	}
+	slices.Sort(codes)
+	return codes
 }
 
 // Both the embedded window and the Agent API write through these handlers.

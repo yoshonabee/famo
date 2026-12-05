@@ -37,6 +37,14 @@ type SyncRejection struct {
 	Code string `json:"code,omitempty"`
 }
 
+// SyncResyncReport describes the last completed full download.
+type SyncResyncReport struct {
+	// MovedToRecentlyDeleted counts tasks moved to Recently Deleted because the
+	// server no longer had them.
+	MovedToRecentlyDeleted int       `json:"moved_to_recently_deleted"`
+	FinishedAt             time.Time `json:"finished_at"`
+}
+
 type SyncStatus struct {
 	URL         string                `json:"url"`
 	Account     string                `json:"account"`
@@ -45,6 +53,7 @@ type SyncStatus struct {
 	Conflicts   []SyncConflict        `json:"conflicts"`
 	Rejections  []SyncRejection       `json:"rejections"`
 	Collections *CollectionSyncStatus `json:"collections,omitempty"`
+	LastResync  *SyncResyncReport     `json:"last_resync,omitempty"`
 }
 
 // The triggers enqueue content writes in the transaction that changes tasks,
@@ -90,6 +99,11 @@ CREATE TABLE IF NOT EXISTS sync_resync (
 );
 CREATE TABLE IF NOT EXISTS sync_resync_seen (
     task_id TEXT PRIMARY KEY NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sync_resync_report (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    moved INTEGER NOT NULL,
+    finished_at TEXT NOT NULL
 );
 `
 
@@ -555,6 +569,17 @@ func (s *Store) SyncStatus(ctx context.Context) (SyncStatus, error) {
 		return SyncStatus{}, err
 	}
 	status.Collections = &collections
+	var report SyncResyncReport
+	var finished string
+	err = tx.QueryRowContext(ctx, `SELECT moved,finished_at FROM sync_resync_report WHERE id=1`).Scan(&report.MovedToRecentlyDeleted, &finished)
+	if err == nil {
+		if report.FinishedAt, err = time.Parse(time.RFC3339Nano, finished); err != nil {
+			return SyncStatus{}, err
+		}
+		status.LastResync = &report
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return SyncStatus{}, err
+	}
 	return status, nil
 }
 
@@ -677,18 +702,19 @@ func (s *Store) SyncResyncActive(ctx context.Context) (bool, error) {
 // server no longer has, was deleted on another device and its tombstone was
 // compacted away. Such tasks are moved to Recently Deleted unless they have
 // pending local edits or an unresolved conflict, which still go through the
-// normal push and conflict flow.
-func (s *Store) FinishSyncResync(ctx context.Context) (bool, error) {
+// normal push and conflict flow. It returns how many tasks it moved and keeps
+// that count with the completion time for SyncStatus.
+func (s *Store) FinishSyncResync(ctx context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	defer tx.Rollback()
 	var active bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sync_resync)`).Scan(&active); err != nil || !active {
-		return false, err
+		return 0, err
 	}
 	rows, err := tx.QueryContext(ctx, `
 		SELECT v.task_id,t.document FROM sync_versions v
@@ -697,7 +723,7 @@ func (s *Store) FinishSyncResync(ctx context.Context) (bool, error) {
 		  AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.task_id=v.task_id)
 		  AND NOT EXISTS(SELECT 1 FROM sync_conflicts c WHERE c.task_id=v.task_id)`)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	type missing struct {
 		id  string
@@ -708,23 +734,23 @@ func (s *Store) FinishSyncResync(ctx context.Context) (bool, error) {
 		var m missing
 		if err := rows.Scan(&m.id, &m.doc); err != nil {
 			rows.Close()
-			return false, err
+			return 0, err
 		}
 		gone = append(gone, m)
 	}
 	if err := rows.Close(); err != nil {
-		return false, err
+		return 0, err
 	}
 	if err := suppressSyncTriggers(ctx, tx, true); err != nil {
-		return false, err
+		return 0, err
 	}
 	now := time.Now().UTC()
-	var changed bool
+	moved := 0
 	for _, m := range gone {
 		if m.doc != nil {
 			var task Task
 			if err := json.Unmarshal([]byte(*m.doc), &task); err != nil {
-				return false, err
+				return 0, err
 			}
 			if task.DeletedAt == nil {
 				task.DeletedAt = &now
@@ -732,32 +758,38 @@ func (s *Store) FinishSyncResync(ctx context.Context) (bool, error) {
 				task.Version++
 				raw, err := json.Marshal(task)
 				if err != nil {
-					return false, err
+					return 0, err
 				}
 				if _, err := tx.ExecContext(ctx, `
 					UPDATE tasks SET deleted_at=?,version=?,document=? WHERE id=?`,
 					task.DeletedAt, task.Version, string(raw), task.ID); err != nil {
-					return false, err
+					return 0, err
 				}
-				changed = true
+				moved++
 			}
 		}
 		// The server no longer knows the task. Restoring it uploads a new task.
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_versions WHERE task_id=?`, m.id); err != nil {
-			return false, err
+			return 0, err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_deferred WHERE task_id=?`, m.id); err != nil {
-			return false, err
+			return 0, err
 		}
 	}
 	if err := suppressSyncTriggers(ctx, tx, false); err != nil {
-		return false, err
+		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_resync_seen`); err != nil {
-		return false, err
+		return 0, err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_resync`); err != nil {
-		return false, err
+		return 0, err
 	}
-	return changed, tx.Commit()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO sync_resync_report(id,moved,finished_at) VALUES(1,?,?)
+		ON CONFLICT(id) DO UPDATE SET moved=excluded.moved,finished_at=excluded.finished_at`,
+		moved, now.Format(time.RFC3339Nano)); err != nil {
+		return 0, err
+	}
+	return moved, tx.Commit()
 }

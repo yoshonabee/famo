@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS sync_collections (
     baseline TEXT NOT NULL,
     pending TEXT,
     conflict TEXT,
-    rejection INTEGER NOT NULL DEFAULT 0
+    rejection INTEGER NOT NULL DEFAULT 0,
+    rejection_code TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS sync_removed_projects (
     id TEXT PRIMARY KEY
@@ -85,13 +86,16 @@ type CollectionSyncStatus struct {
 	Pending   bool                `json:"pending"`
 	Conflict  *CollectionConflict `json:"conflict,omitempty"`
 	Rejection int                 `json:"rejection,omitempty"`
+	// RejectionCode is the protocol error code, such as quota_exceeded.
+	RejectionCode string `json:"rejection_code,omitempty"`
 }
 
 type collectionSyncState struct {
-	baseline  SyncCollections
-	pending   *CollectionOperation
-	conflict  *SyncCollections
-	rejection int
+	baseline      SyncCollections
+	pending       *CollectionOperation
+	conflict      *SyncCollections
+	rejection     int
+	rejectionCode string
 }
 
 func readCollectionSyncState(ctx context.Context, tx *sql.Tx) (collectionSyncState, error) {
@@ -100,8 +104,8 @@ func readCollectionSyncState(ctx context.Context, tx *sql.Tx) (collectionSyncSta
 	}}
 	var baseline string
 	var pending, conflict *string
-	err := tx.QueryRowContext(ctx, `SELECT baseline,pending,conflict,rejection FROM sync_collections WHERE id=1`).
-		Scan(&baseline, &pending, &conflict, &state.rejection)
+	err := tx.QueryRowContext(ctx, `SELECT baseline,pending,conflict,rejection,rejection_code FROM sync_collections WHERE id=1`).
+		Scan(&baseline, &pending, &conflict, &state.rejection, &state.rejectionCode)
 	if errors.Is(err, sql.ErrNoRows) {
 		return state, nil
 	}
@@ -144,11 +148,16 @@ func (state collectionSyncState) save(ctx context.Context, tx *sql.Tx) error {
 		doc := string(raw)
 		conflict = &doc
 	}
+	// Every path that clears the rejection status also clears its code.
+	code := state.rejectionCode
+	if state.rejection == 0 {
+		code = ""
+	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO sync_collections(id,baseline,pending,conflict,rejection) VALUES(1,?,?,?,?)
+		INSERT INTO sync_collections(id,baseline,pending,conflict,rejection,rejection_code) VALUES(1,?,?,?,?,?)
 		ON CONFLICT(id) DO UPDATE SET baseline=excluded.baseline,pending=excluded.pending,
-			conflict=excluded.conflict,rejection=excluded.rejection`,
-		string(baseline), pending, conflict, state.rejection)
+			conflict=excluded.conflict,rejection=excluded.rejection,rejection_code=excluded.rejection_code`,
+		string(baseline), pending, conflict, state.rejection, code)
 	return err
 }
 
@@ -257,8 +266,13 @@ func (s *Store) ConflictCollectionSync(ctx context.Context, op CollectionOperati
 }
 
 func (s *Store) RejectCollectionSync(ctx context.Context, op CollectionOperation, status int) error {
+	return s.RejectCollectionSyncCode(ctx, op, status, "")
+}
+
+// RejectCollectionSyncCode also keeps the protocol error code for status output.
+func (s *Store) RejectCollectionSyncCode(ctx context.Context, op CollectionOperation, status int, code string) error {
 	return s.updateCollectionOperation(ctx, op.OperationID, func(_ *sql.Tx, state *collectionSyncState) error {
-		state.rejection = status
+		state.rejection, state.rejectionCode = status, code
 		return nil
 	})
 }
@@ -297,7 +311,7 @@ func collectionStatus(ctx context.Context, tx *sql.Tx) (CollectionSyncStatus, er
 		return CollectionSyncStatus{}, err
 	}
 	status := CollectionSyncStatus{
-		Version: state.baseline.Version, Rejection: state.rejection,
+		Version: state.baseline.Version, Rejection: state.rejection, RejectionCode: state.rejectionCode,
 		Pending: state.pending != nil || !sameCollection(local, state.baseline.CollectionContent),
 	}
 	if state.conflict != nil {

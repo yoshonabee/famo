@@ -152,6 +152,15 @@ func migrateSyncOutbox(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 	}
+	var hasCollectionCode bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('sync_collections') WHERE name='rejection_code')`).Scan(&hasCollectionCode); err != nil {
+		return err
+	}
+	if !hasCollectionCode {
+		if _, err := tx.ExecContext(ctx, `ALTER TABLE sync_collections ADD COLUMN rejection_code TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	var hasCode bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_table_info('sync_rejections') WHERE name='code')`).Scan(&hasCode); err != nil {
 		return err

@@ -293,8 +293,9 @@ func TestResyncReconcilesTasksMissingFromTheServer(t *testing.T) {
 	if err := store.BeginSyncResync(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if changed, err := store.FinishSyncResync(ctx); err != nil || !changed {
-		t.Fatalf("finish resync: %v, %v", changed, err)
+	before := time.Now().UTC().Add(-time.Second)
+	if moved, err := store.FinishSyncResync(ctx); err != nil || moved != 1 {
+		t.Fatalf("finish resync: %v, %v", moved, err)
 	}
 	if active, err := store.SyncResyncActive(ctx); err != nil || active {
 		t.Fatalf("resync still active: %v, %v", active, err)
@@ -309,6 +310,9 @@ func TestResyncReconcilesTasksMissingFromTheServer(t *testing.T) {
 	if err != nil || status.Pending != 2 {
 		t.Fatalf("pending edits after resync: %+v, %v", status, err)
 	}
+	if report := status.LastResync; report == nil || report.MovedToRecentlyDeleted != 1 || report.FinishedAt.Before(before) {
+		t.Fatalf("resync report: %+v", status.LastResync)
+	}
 	// The purged task left the server, so restoring it uploads a new task.
 	if _, err := store.Restore(ctx, "purged", 2); err != nil {
 		t.Fatal(err)
@@ -322,8 +326,12 @@ func TestResyncReconcilesTasksMissingFromTheServer(t *testing.T) {
 			t.Fatalf("restored task base version: %+v", op)
 		}
 	}
-	if changed, err := store.FinishSyncResync(ctx); err != nil || changed {
-		t.Fatalf("finish without resync: %v, %v", changed, err)
+	if moved, err := store.FinishSyncResync(ctx); err != nil || moved != 0 {
+		t.Fatalf("finish without resync: %v, %v", moved, err)
+	}
+	// Finishing without an active resync keeps the previous report.
+	if status, err := store.SyncStatus(ctx); err != nil || status.LastResync == nil || status.LastResync.MovedToRecentlyDeleted != 1 {
+		t.Fatalf("report after idle finish: %+v, %v", status.LastResync, err)
 	}
 }
 

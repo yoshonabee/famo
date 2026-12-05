@@ -47,8 +47,19 @@ function LastSynced({
   return <time dateTime={timestamp}>{t('syncLastSuccessfulAt', ago)}</time>
 }
 
+const rejectionMessages = {
+  limit_exceeded: 'syncRejectedLimit',
+  quota_exceeded: 'syncRejectedQuota',
+} as const
+
+function rejectionMessage(code: string) {
+  return code in rejectionMessages
+    ? rejectionMessages[code as keyof typeof rejectionMessages]
+    : 'syncRejectedOther'
+}
+
 export function SyncStatusIndicator() {
-  const { t } = useLanguage()
+  const { locale, t } = useLanguage()
   const client = useQueryClient()
   const descriptionId = useId()
   const detailsId = useId()
@@ -56,7 +67,14 @@ export function SyncStatusIndicator() {
     openedAt: number
     timestamp: string | null
   } | null>(null)
-  const { status, last_successful_at, unsynced_count } = useSyncStatus()
+  const {
+    status,
+    last_successful_at,
+    unsynced_count,
+    rejection_codes = [],
+    last_resync,
+  } = useSyncStatus()
+  const rejections = [...new Set(rejection_codes.map(rejectionMessage))]
   if (status === 'disabled') return null
 
   const label = t(labels[status])
@@ -134,6 +152,18 @@ export function SyncStatusIndicator() {
             )}
           </div>
           <div>{t('syncUnsyncedCount', unsynced_count)}</div>
+          {rejections.map((key) => (
+            <div key={key}>{t(key)}</div>
+          ))}
+          {last_resync && last_resync.moved_to_recently_deleted > 0 && (
+            <div>
+              {t(
+                'syncResyncMoved',
+                last_resync.moved_to_recently_deleted,
+                new Date(last_resync.finished_at).toLocaleString(locale),
+              )}
+            </div>
+          )}
         </div>
       )}
       <span id={descriptionId} role="status" className="sr-only">

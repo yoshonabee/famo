@@ -3,7 +3,9 @@ package syncclient
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -140,8 +142,18 @@ func TestPullBehindCompactionHorizonResyncsFromStart(t *testing.T) {
 		t.Fatalf("unexpected request %s", req.URL)
 		return nil, errors.New("unexpected request")
 	})
+	var logs strings.Builder
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	if err := runner.Sync(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "resync moved 1 tasks") {
+		t.Fatalf("resync log: %q", logs.String())
+	}
+	status, err := store.SyncStatus(t.Context())
+	if err != nil || status.LastResync == nil || status.LastResync.MovedToRecentlyDeleted != 1 || status.LastResync.FinishedAt.IsZero() {
+		t.Fatalf("resync report: %+v, %v", status.LastResync, err)
 	}
 	if strings.Join(pulls, ",") != "2,0,4" {
 		t.Fatalf("pull cursors: %v", pulls)
@@ -218,4 +230,55 @@ func mustCredentials(t *testing.T, runner *Runner) credentials {
 		t.Fatal(err)
 	}
 	return auth
+}
+
+func TestCollectionRejectionKeepsProtocolCodeUntilResolved(t *testing.T) {
+	runner, store := testRunner(t)
+	project, err := store.CreateProject(t.Context(), tasks.ProjectInput{Name: "Home"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reject := true
+	runner.http.Transport = syncTransport(func(req *http.Request) (*http.Response, error) {
+		switch {
+		case req.URL.Path == collectionsPath && req.Method == http.MethodGet:
+			return response(http.StatusOK, "personal", `{"version":0,"projects":[],"boards":[]}`), nil
+		case req.URL.Path == collectionsPath && reject:
+			return taskPushResponse(t, http.StatusUnprocessableEntity, map[string]any{
+				"error": "Sync quota exceeded", "code": "quota_exceeded", "quota": "projects", "limit": 0,
+			}), nil
+		case req.URL.Path == collectionsPath:
+			var op tasks.CollectionOperation
+			if err := json.NewDecoder(req.Body).Decode(&op); err != nil {
+				t.Fatal(err)
+			}
+			return taskPushResponse(t, http.StatusOK, map[string]any{
+				"version": 1, "projects": op.Projects, "boards": op.Boards,
+			}), nil
+		case req.URL.Path == "/api/sync/pull":
+			return response(http.StatusOK, "personal", `{"changes":[],"cursor":0,"has_more":false}`), nil
+		}
+		t.Fatalf("unexpected request %s %s", req.Method, req.URL)
+		return nil, errors.New("unexpected request")
+	})
+	if err := runner.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	status, err := store.SyncStatus(t.Context())
+	if err != nil || status.Collections == nil || status.Collections.Rejection != http.StatusUnprocessableEntity ||
+		status.Collections.RejectionCode != "quota_exceeded" {
+		t.Fatalf("collection rejection: %+v, %v", status.Collections, err)
+	}
+	// Editing the collections queues a new snapshot and clears the rejection.
+	reject = false
+	if _, err := store.UpdateProject(t.Context(), project.ID, tasks.ProjectInput{Name: "House"}, project.Version); err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	status, err = store.SyncStatus(t.Context())
+	if err != nil || status.Collections.Rejection != 0 || status.Collections.RejectionCode != "" {
+		t.Fatalf("collection status after edit: %+v, %v", status.Collections, err)
+	}
 }

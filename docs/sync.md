@@ -105,7 +105,7 @@ db="$HOME/Library/Application Support/Famo/famo.db"
 ./bin/famo sync resolve -db "$db" -choice remote -local-version 3 -remote-version 3 <task-id>
 ```
 
-`status` 的 `rejections` 列出被 Worker 拒絕的任務、HTTP 狀態碼和協定錯誤代碼 `code`。例如 HTTP 413 表示任務過大，HTTP 422 搭配 `limit_exceeded` 表示欄位超過長度上限，搭配 `quota_exceeded` 表示帳號已達配額。在 Mac 編輯該任務並儲存即可送出新版本，其他任務會繼續同步。達到配額時，先刪除不需要的任務，再編輯被拒絕的任務重送。
+`status` 的 `rejections` 列出被 Worker 拒絕的任務、HTTP 狀態碼和協定錯誤代碼 `code`。例如 HTTP 413 表示任務過大，HTTP 422 搭配 `limit_exceeded` 表示欄位超過長度上限，搭配 `quota_exceeded` 表示帳號已達配額。在 Mac 編輯該任務並儲存即可送出新版本，其他任務會繼續同步。達到配額時，先刪除不需要的任務，再編輯被拒絕的任務重送。Project 和 Board 被拒絕時，`collections.rejection` 和 `collections.rejection_code` 記錄同樣的資訊。Mac 同步燈號的提示會依代碼說明欄位超過上限、已達配額或其他拒絕原因。
 
 Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Project 一起更新。即使是修改不同的 Project 或 Board，兩台裝置從同一集合版本送出異動時，仍可能出現衝突。手機會載入最新集合並保留編輯中的表單，確認內容後可重送。Mac 會保留本機和遠端集合，任務仍繼續同步。
 
@@ -141,7 +141,7 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 - 已刪除任務的最新版本（tombstone）保留 `SYNC_TOMBSTONE_RETENTION_DAYS`（預設 180 天，且不短於前一項），讓離線裝置仍能收到刪除結果。到期後連同任務紀錄一起清除，帳號的壓縮水位 `compacted_through` 記錄被清除的最高序號。
 - Projects 和 Boards 只保留最近 50 個集合版本。
 
-游標低於壓縮水位的裝置可能錯過了已清除的刪除紀錄。`pull` 會回傳 HTTP 410 `{code:"resync_required",horizon}`，裝置需從游標 0 完整重新下載。Mac 會保留待送異動，重設游標後逐頁拉取全部任務，到達最後一頁時，把先前從伺服器收過、但伺服器已不再有的任務移到「最近刪除」。這些任務若仍有待送異動或未解決的衝突，則照常走推送和衝突流程。手機網頁收到 410 時同樣從頭下載並替換任務清單。超過壓縮保留期才重送的舊操作 ID 不再能比對原始回應，會依版本檢查回傳 409。
+游標低於壓縮水位的裝置可能錯過了已清除的刪除紀錄。`pull` 會回傳 HTTP 410 `{code:"resync_required",horizon}`，裝置需從游標 0 完整重新下載。Mac 會保留待送異動，重設游標後逐頁拉取全部任務，到達最後一頁時，把先前從伺服器收過、但伺服器已不再有的任務移到「最近刪除」。這些任務若仍有待送異動或未解決的衝突，則照常走推送和衝突流程。每次完成重新下載，Mac 會記錄移到「最近刪除」的任務數和完成時間，`famo sync status` 的 `last_resync` 會列出 `moved_to_recently_deleted` 和 `finished_at`，同步紀錄也會寫入一行訊息。數量大於 0 時，Mac 同步燈號的提示會顯示「重新同步時，已將 N 個伺服器上已不存在的任務移到『最近刪除』」，可在 7 天內從「最近刪除」還原。手機網頁收到 410 時同樣從頭下載並替換任務清單。超過壓縮保留期才重送的舊操作 ID 不再能比對原始回應，會依版本檢查回傳 409。
 
 升級到含這些功能的版本時，先套用 D1 migration `0003_limits.sql`，它會為既有資料建立時間戳和帳號計數，再部署 Worker。手動維護 `wrangler.local.jsonc` 的部署，請從範本合併 `ratelimits` 和新的 `SYNC_*` 變數；未設定的變數使用上表預設值，沒有 `ratelimits` 時不限速。
 

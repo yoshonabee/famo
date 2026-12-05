@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -361,9 +362,12 @@ func (r *Runner) pull(ctx context.Context, auth credentials) (bool, error) {
 			return false, err
 		}
 		if !more {
-			changed, err := r.store.FinishSyncResync(ctx)
-			if changed && r.onTasksChanged != nil {
-				r.onTasksChanged()
+			moved, err := r.store.FinishSyncResync(ctx)
+			if moved > 0 {
+				log.Printf("sync resync moved %d tasks that the server no longer has to Recently Deleted", moved)
+				if r.onTasksChanged != nil {
+					r.onTasksChanged()
+				}
 			}
 			return false, err
 		}
