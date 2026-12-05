@@ -1,0 +1,103 @@
+name: Apple
+
+# macOS minutes are expensive, so this runs only when the iOS app or the
+# inputs it shares with other clients change.
+on:
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'sync/protocol-v1.json'
+      - 'web/src/lib/messages.ts'
+      - '.github/workflows/apple.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apple/**'
+      - 'sync/protocol-v1.json'
+      - 'web/src/lib/messages.ts'
+      - '.github/workflows/apple.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: FamoKit tests and iOS simulator build
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apple/FamoKit/.build
+          key: famokit-${{ runner.os }}-${{ hashFiles('apple/FamoKit/Package.resolved') }}
+      - name: Run FamoKit tests, including the shared protocol cases
+        timeout-minutes: 15
+        run: swift test --package-path apple/FamoKit
+      - name: Check that iOS strings match the web messages
+        run: node apple/scripts/generate-strings.mjs --check
+      - name: Generate the Xcode project
+        working-directory: apple
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Build for the iOS simulator (no signing)
+        run: |
+          xcodebuild build \
+            -project apple/Famo.xcodeproj -scheme Famo \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/apple \
+            CODE_SIGNING_ALLOWED=NO | tail -n 50
+          test -d build/apple/Build/Products/Debug-iphonesimulator/Famo.app
+      - name: Take simulator screenshots
+        run: |
+          set -euo pipefail
+          app=build/apple/Build/Products/Debug-iphonesimulator/Famo.app
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              return [int(n) for n in re.findall(r"\d+", runtime.split("iOS-")[-1])]
+          phones = [(version(runtime), d["name"], d["udid"]) for runtime, items in devices.items()
+                    if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
+          print(max(phones)[2])')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          mkdir -p screenshots
+          # Each screen opens from demo data with -FamoScreen (see LaunchScreen in RootView.swift).
+          capture() {
+            xcrun simctl launch --terminate-running-process "$device" "$bundle_id" \
+              -FamoDemoData -FamoScreen "$1" -AppleLanguages "($2)"
+            sleep 5
+            xcrun simctl io "$device" screenshot "screenshots/$3.png"
+          }
+          screens="today select boards board projects reorder search settings deleted statistics conflicts conflict"
+          for language in en zh-Hant; do
+            for screen in $screens; do
+              capture "$screen" "$language" "$screen-$language"
+            done
+          done
+          # Dynamic Type at the largest accessibility size.
+          xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          for screen in today conflict statistics; do
+            capture "$screen" en "$screen-en-largest-text"
+          done
+          xcrun simctl ui "$device" content_size large
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-simulator-screenshots
+          path: screenshots/
+          if-no-files-found: ignore

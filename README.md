@@ -33,6 +33,11 @@
 
 可選擇啟用 Mac 與手機的任務、Project 和 Board 同步。手機網頁主要用來瀏覽 Board、搜尋任務和快速新增。底部可切換 Boards、Projects 和搜尋，浮動 `+` 開啟與 Mac `⌘T` 相同的快速新增流程。點任務可調整或清除日期。Mac 和網頁都會顯示同步狀態。Mac 離線時可繼續工作，恢復連線後背景同步。設定、自行部署和本機驗證見 [跨裝置同步文件](docs/sync.md)。
 
+兩台裝置從同一版本修改任務、Project 或 Board 時，同步燈號會轉紅並顯示衝突數。按燈號開啟「同步衝突」，可並排比較本機與另一台裝置的版本，不同的欄位會標示出來。任務可保留我的版本、採用另一台裝置的版本，或逐欄挑選標題、備註、日期、Project、完成狀態和連結。一邊刪除、另一邊修改時，按鈕會直接說明維持刪除或還原。Projects 和 Boards 共用一個版本，只能整組保留其中一邊。也可在確認衝突數後，一次全部保留我的版本或全部採用另一台裝置的版本。從選單列面板按燈號會在主視窗開啟。選擇後在下次同步上傳。`famo sync resolve` 等 CLI 指令仍可使用，結果相同。
+
+![同步衝突對話框（淺色）](docs/screenshots/sync-conflicts-light.png)
+原生 iOS App 正在開發中，位於 `apple/`，使用 SwiftUI 與裝置上的 SQLite，可離線操作並透過同一個 Worker 同步。建置與在模擬器或 iPhone 執行的方式見 [apple/README.md](apple/README.md)。
+
 ## Projects
 
 從側欄的「Projects」按 + 建立分類，點選名稱即可查看該 Project 的待辦及已完成任務。點選側欄中 Project 右側的編輯按鈕，可修改名稱和顏色，或確認後永久刪除該 Project。任務會保留並改為未分類，包含最近刪除中仍可還原的任務。相關 Board 會移除這個 Project 的篩選。新建時預設從 9 款顏色隨機挑選，可改選色票、使用調色盤或輸入 `#RRGGBB` 色碼。在 Project 頁面新增時，任務預設歸入目前的 Project，也可在快速新增浮窗改選分類。
@@ -89,6 +94,28 @@ macOS 桌面版可在「設定 → 一般 → 啟動」勾選「登入 Mac 時�
 
 在「設定 → 一般」的「本機資料」裡按「清理資料」，確認後會從本機 SQLite 永久移除刪除滿 7 天的任務及其排序資料。完成後會顯示清理筆數，已清理的任務無法在 Famo 中還原。
 
+## 匯出與匯入資料
+
+在「設定 → 一般 → 本機資料」按「匯出資料…」，選擇格式，並決定是否包含「最近刪除」的任務。桌面版會開啟 macOS 儲存視窗，瀏覽器版直接下載。
+
+- **JSON**：完整備份，含所有任務（含已完成）、Project、Board、連結、日期與 Agent 工作區設定，並記錄格式名稱 `famo-export`、版本與 Famo 版本。可匯入另一台 Famo。
+- **CSV**：僅任務，欄位為 `id`、`title`、`notes`、`date`、`project`、`completed_at`、`created_at`、`updated_at`、`links`、`deleted_at`。UTF-8 並含 BOM，Excel 可直接開啟；以 `=`、`+`、`-`、`@` 開頭的儲存格會加上 `'`，避免被當成公式執行。
+
+檔案不含同步設定、憑證或 token，但含任務內容與本機資料夾路徑，請妥善保管。
+
+![匯出資料對話框](https://raw.githubusercontent.com/yoshonabee/famo/88a2a8a77c7bf004c3e0a3294bf4d767b472c0e5/docs/screenshots/data-export.png)
+
+命令列版可在不開啟介面時匯出與匯入（`-db` 請指向要處理的資料庫）：
+
+```sh
+./bin/famo export --db data/famo.db --format json -o famo-export.json
+./bin/famo export --db data/famo.db --format csv --include-deleted -o tasks.csv
+./bin/famo import --db other/famo.db --file famo-export.json --dry-run
+./bin/famo import --db other/famo.db --file famo-export.json
+```
+
+匯入預設以任務 ID 合併：已存在的項目不會被覆蓋，重複匯入也不會產生重複；`--mode new` 則全部當作新資料。整個檔案在單一交易內匯入，失敗不會留下部分資料。本機 API 的 `GET /api/export?format=json|csv&include_deleted=true` 供網頁與桌面介面使用，不開放給 Agent API。檔案欄位、與同步匯出格式的關係和匯入規則見 [docs/data-export.md](docs/data-export.md)。
+
 ## 日期與跨日整理
 
 日期代表安排處理的那一天，可留空。日期頁只顯示所屬日期的任務，未完成在上、已完成在下，並顯示完成數。日期頁和「已完成」頁皆將最近完成的任務排在最前。勾選完成或恢復任務都不改變所屬日期；今天補勾昨天的任務，仍留在昨天。
@@ -113,7 +140,7 @@ macOS 桌面版可在「設定 → 一般 → 啟動」勾選「登入 Mac 時�
 
 ## 執行
 
-需要 Go 1.26.5 以上、Node.js 24 LTS 以上與 npm。
+需要 Go 1.26.11 以上、Node.js 24 LTS 以上與 npm。
 
 ```sh
 make build
@@ -176,6 +203,18 @@ Agent 應先讀取這個檔案，再呼叫 `url` 下的 `/health`，確認狀態
 
 首次用新版開啟舊 SQLite 資料庫時，Famo 會在交易中升級到 v8，保留任務標題、備註、日期、連結網址、完成與刪除狀態、時間、排序和版本。很早期的任務若尚無備註欄位，會將原有目標、背景和驗收條件合併成備註。v6 之前的原始任務、排序和選項會封存，待你主動清理。v6 升級會保留現有任務和封存資料，既有任務預設為未分類。早期 v7 資料庫的既有 Project 會補上石板灰色。v8 新增同步操作的送出紀錄，保留可能已送出的操作，並合併後續尚未送出的同任務異動。升級後請用支援 v8 的執行檔。存取權杖、資料庫識別碼與 Agent 寫入紀錄使用新增的資料表，開啟時自動建立，不改變既有資料，也不改變 v8 版本號。不同 worktree 的桌面版預設共用同一份 SQLite，測試分支可用 `-db` 指定獨立的資料庫。
 
+### 備份到 Google Drive
+
+macOS 桌面版的「設定 → 一般 → Google Drive 備份」可手動上傳目前資料庫。
+
+1. 在自己的 Google Cloud 專案啟用 Google Drive API，設定 OAuth 同意畫面，並把要用的帳號加入測試使用者（若同意畫面處於測試模式）。建立「桌面應用程式」OAuth 用戶端並下載 JSON。[Google 桌面應用程式 OAuth 設定](https://developers.google.com/identity/protocols/oauth2/native-app#prerequisites)
+2. 在 Famo 選擇該 JSON，並在系統瀏覽器選擇要備份到的 Google 帳號。Famo 請求 `drive.file` 權限，授權資料保存在 macOS 鑰匙圈。
+3. 按「立即備份」。每次上傳都會在「我的雲端硬碟」建立獨立的 `famo-backup-…Z.db`，檔名時間使用 UTC；完成後可點選檔名在 Drive 開啟。
+
+備份是一份包含已提交 WAL 變更的完整 SQLite 快照，可在 Famo 運行時建立。任務內容、資料庫設定與仍保留的舊任務資料都會一起上傳。主題存在 WebView 的本機儲存空間，可另行匯出。
+
+授權失效時可點選「重新授權」。上傳中斷時可先在 Drive 確認此次檔案是否已建立，再手動重試。「移除本機授權」會清除 Famo 鑰匙圈項目，既有備份可在 Drive 管理。
+
 ### 清理舊任務資料
 
 先用 `make build` 取得 `bin/famo`。桌面版的預設資料庫如下，命令列版請將路徑替換為 `data/famo.db` 或你實際使用的資料庫。
@@ -216,9 +255,9 @@ npm run test:e2e
 npm run format:check
 ```
 
-瀏覽器驗收會啟動獨立的 `127.0.0.1:8788` 伺服器，使用暫存目錄中的 SQLite，不接觸個人資料庫。伺服器以 `FAMO_SIGN_IN_CODE` 固定登入碼，測試開始前先登入一次並共用工作階段。測試涵蓋資料升級、URL 連結、任務原子寫入、今日新增與完成紀錄、跨日保留脈絡、拖曳排序、直接編輯、版本衝突草稿，以及手機操作。
+瀏覽器驗收會啟動獨立的 `127.0.0.1:8788` 伺服器，使用暫存目錄中的 SQLite，不接觸個人資料庫。伺服器以 `FAMO_SIGN_IN_CODE` 固定登入碼，測試開始前先登入一次並共用工作階段。測試涵蓋資料升級、URL 連結、任務原子寫入、今日新增與完成紀錄、跨日保留脈絡、拖曳排序、直接編輯、版本衝突草稿、在 App 中解決同步衝突，以及手機操作。
 
-GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。CI 使用 Linux runner 執行 Go 與 Worker 測試，以及本機版和同步版的 Chromium 驗收與[同步整合測試](docs/sync.md#本機驗證)。
+GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。CI 使用 Linux runner 執行 Go 與 Worker 測試，以及本機版和同步版的 Chromium 驗收與[同步整合測試](docs/sync.md#本機驗證)。`apple/`、共用協定案例或字串變更時，另以 macOS runner 執行 iOS 測試與模擬器建置。
 
 ## Agent API
 
@@ -253,7 +292,7 @@ GitHub Actions 會在開啟或更新 PR，以及推送至 `main` 時執行 CI。
 | `complete` | 以 `complete_task` 完成任務 |
 | `workspace` | 變更預設工作區與 Project 的 `workspace_dir`、`workspace_prompt`。配對永遠不會授予，只能用 `famo token create --scopes …,workspace` 明確建立 |
 
-權限不足回傳 `403`，含 `code: "insufficient_scope"` 與缺少的 `scope`。清理最近刪除、列出及撤銷連線只限 Famo 自己的介面。
+權限不足回傳 `403`，含 `code: "insufficient_scope"` 與缺少的 `scope`。清理最近刪除、匯出資料、解決同步衝突、列出及撤銷連線只限 Famo 自己的介面，權杖請求回傳 `403`（`app_only`）。
 
 「設定 → Agents」的「已連線的 Agent」列出每個連線的名稱、權限、建立時間與上次使用時間，並可撤銷。撤銷後權杖立即失效。介面使用 `GET /agent/connections` 與 `POST /agent/connections/{id}/revoke`。
 
@@ -411,13 +450,14 @@ cmd/famo/              啟動、參數、結束處理
 cmd/famo-desktop/      macOS Wails 桌面入口
 internal/desktop/     桌面視窗、固定資料目錄、共用資料庫及 Agent API 生命週期
 internal/tasks/        資料模型、自訂選項、領域操作、SQLite 持久化與遷移
-internal/server/       chi HTTP API、本機來源驗證、靜態檔案
+internal/server/       chi HTTP API、本機來源驗證、靜態檔案、資料匯出下載
 web/src/               React 每日清單與輕量詳情
 web/src/components/ui/ 專案持有的 UI 基礎元件
 web/e2e/               Playwright 瀏覽器驗收
 web/embed.go           內嵌前端建置產物
 build/macos/           App bundle metadata 與圖示
 scripts/build-macos.sh macOS 建置、Universal binary 與本機簽章
+apple/                 原生 iOS App（SwiftUI）與 FamoKit Swift package
 ```
 
 原始需求背景見 [personal-task-manager.md](personal-task-manager.md)；目前操作以本文件為準。

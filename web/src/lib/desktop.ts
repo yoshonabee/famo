@@ -41,6 +41,9 @@ export async function initializeDesktop(onTasksChanged: () => void) {
   Events.On(openBoardEvent, ({ data }) => {
     window.dispatchEvent(new CustomEvent(openBoardEvent, { detail: data }))
   })
+  Events.On(openSyncConflictsEvent, () => {
+    window.dispatchEvent(new Event(openSyncConflictsEvent))
+  })
   Events.On(shortcutEvent, ({ data }) => {
     window.dispatchEvent(new CustomEvent(shortcutEvent, { detail: data }))
   })
@@ -64,6 +67,8 @@ export const loginItemRefreshEvent = 'famo:login-item-refresh'
 export const openSettingsEvent = 'famo:open-settings'
 export const connectionsChangedEvent = 'famo:connections-changed'
 export const openBoardEvent = 'famo:open-board'
+export const openSyncConflictsEvent = 'famo:open-sync-conflicts'
+export const syncConflictsParam = 'sync-conflicts'
 export const shortcutEvent = 'famo:shortcut'
 
 // Publish only after a successful write. Each WebView owns a separate query
@@ -101,6 +106,19 @@ export async function openFamo(boardId: string) {
   window.location.assign(`/?${new URLSearchParams({ board: boardId })}`)
 }
 
+// The menu bar panel is too narrow for the comparison, so conflicts open in
+// the main window. The browser preview of the panel navigates there instead.
+export async function openSyncConflictsInMainWindow() {
+  if (isDesktop()) {
+    const { Call } = await import('@wailsio/runtime')
+    await Call.ByName('famo/internal/desktop.MenuBar.OpenSyncConflicts')
+    return
+  }
+  window.location.assign(
+    `/?${new URLSearchParams({ [syncConflictsParam]: '' })}`,
+  )
+}
+
 export async function hideMenuBar() {
   if (window.location.protocol === 'wails:') {
     const { Window } = await import('@wailsio/runtime')
@@ -120,6 +138,49 @@ export async function exportThemeFile(contents: string, filename: string) {
   const url = URL.createObjectURL(
     new Blob([contents], { type: 'application/json' }),
   )
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.append(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return true
+}
+
+export type DataExportFormat = 'json' | 'csv'
+
+// Desktop saves through a native dialog and streams from the database to the
+// chosen file. The browser downloads the file served by GET /api/export.
+// Resolves to false when the user cancels the save dialog.
+export async function exportData(
+  format: DataExportFormat,
+  includeDeleted: boolean,
+) {
+  if (isDesktop()) {
+    const { Call } = await import('@wailsio/runtime')
+    return (await Call.ByName(
+      'famo/internal/desktop.DataExport.Save',
+      format,
+      includeDeleted,
+    )) as boolean
+  }
+  const query = new URLSearchParams({
+    format,
+    include_deleted: String(includeDeleted),
+  })
+  const res = await fetch(`/api/export?${query}`)
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as {
+      error?: string
+    } | null
+    throw new Error(body?.error ?? `HTTP ${res.status}`)
+  }
+  const filename =
+    /filename="([^"]+)"/.exec(
+      res.headers.get('Content-Disposition') ?? '',
+    )?.[1] ?? `famo-export.${format}`
+  const url = URL.createObjectURL(await res.blob())
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
@@ -187,6 +248,15 @@ export async function agentTool<T>(
     `famo/internal/desktop.AgentTools.${method}`,
     ...args,
   )) as T
+}
+
+export async function driveBackupCall<T>(
+  method: 'Connected' | 'Connect' | 'Disconnect' | 'Backup',
+  signal?: AbortSignal,
+): Promise<T> {
+  const { Call } = await import('@wailsio/runtime')
+  const result = Call.ByName(`famo/internal/desktop.DriveBackup.${method}`)
+  return (await (signal ? result.cancelOn(signal) : result)) as T
 }
 
 export async function copyText(text: string) {

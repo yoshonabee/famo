@@ -119,6 +119,11 @@ func protectedRoutes(r chi.Router, store *tasks.Store, m mode, auth *authenticat
 			write(w, http.StatusOK, map[string]int64{"deleted_count": count})
 		}))
 		connectionRoutes(r, store, auth)
+		r.Group(func(r chi.Router) {
+			r.Use(func(next http.Handler) http.Handler { return requireUI(next.ServeHTTP) })
+			r.Get("/export", exportHandler(store))
+			syncConflictRoutes(r, store)
+		})
 	}
 	projectRoutes(r, store)
 	boardRoutes(r, store)

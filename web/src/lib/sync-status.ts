@@ -15,12 +15,14 @@ type SyncDetails = {
   status: SyncStatus
   last_successful_at: string | null
   unsynced_count: number
+  conflict_count?: number
 }
 
 const disabled: SyncDetails = {
   status: 'disabled',
   last_successful_at: null,
   unsynced_count: 0,
+  conflict_count: 0,
 }
 
 let cloudDetails: SyncDetails = { ...disabled, status: 'pending' }

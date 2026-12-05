@@ -1,8 +1,6 @@
 import { expect, request as playwrightRequest, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 
-const baseURL = 'http://127.0.0.1:8788'
-
 function createToken(name: string) {
   const output = execFileSync(
     'go',
@@ -23,6 +21,7 @@ function createToken(name: string) {
 
 test('未登入的瀏覽器會看到登入說明，Agent 需要存取權杖', async ({
   browser,
+  baseURL,
 }) => {
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
@@ -45,7 +44,10 @@ test('未登入的瀏覽器會看到登入說明，Agent 需要存取權杖', as
   await context.close()
 })
 
-test('Agent 寫入會顯示來源，設定可查看並撤銷連線', async ({ page }) => {
+test('Agent 寫入會顯示來源，設定可查看並撤銷連線', async ({
+  page,
+  baseURL,
+}) => {
   test.setTimeout(120_000)
   const name = `Claude Code (MCP) ${Date.now()}`
   const token = createToken(name)
