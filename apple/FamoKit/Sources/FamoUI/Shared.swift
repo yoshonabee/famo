@@ -139,7 +139,7 @@ struct ConflictBanner: View {
                 Label(L10n.syncConflictsCount(model.conflictCount), systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
             }
-            .accessibilityHint(L10n.reviewConflicts)
+            .accessibilityHint(L10n.syncConflictsOpen(model.conflictCount))
         }
     }
 }

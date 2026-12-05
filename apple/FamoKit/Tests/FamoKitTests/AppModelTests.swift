@@ -91,7 +91,7 @@ struct AppModelTests {
         #expect(demo.deletedTasks.count == 2)
         let conflict = try #require(demo.syncStatus.conflicts.first)
         #expect(conflict.differingFields == [.title, .notes, .date, .completed])
-        demo.resolve(conflict, choices: [.title: .local, .date: .remote])
+        demo.resolve(conflict, .merge([.title: .local, .date: .remote]))
         #expect(demo.conflictCount == 0)
         let task = try #require(demo.tasks.first { $0.id == conflict.taskID })
         #expect(task.title == conflict.local.title)

@@ -124,19 +124,12 @@ extension AppModel {
         syncStatus.conflicts.first { $0.taskID == taskID }
     }
 
-    /// Keeps one whole version of a task, like `famo sync resolve`.
-    public func resolve(_ conflict: SyncConflict, keepLocal: Bool) {
+    /// Resolves a task conflict with a whole version or a per-field merge
+    /// (see `FamoStore.resolveTaskConflict`).
+    public func resolve(_ conflict: SyncConflict, _ resolution: TaskConflictResolution) {
         write {
-            try store.resolveSyncConflict(taskID: conflict.taskID, localVersion: conflict.local.version,
-                                          remoteVersion: conflict.remote?.version ?? 0, keepLocal: keepLocal)
-        }
-    }
-
-    /// Resolves a task conflict field by field. Unlisted fields keep the local value.
-    public func resolve(_ conflict: SyncConflict, choices: [ConflictField: ConflictSide]) {
-        write {
-            try store.resolveSyncConflict(taskID: conflict.taskID, localVersion: conflict.local.version,
-                                          remoteVersion: conflict.remote?.version ?? 0, choices: choices)
+            try store.resolveTaskConflict(taskID: conflict.taskID, localVersion: conflict.local.version,
+                                          remoteVersion: conflict.remote?.version ?? 0, resolution: resolution)
         }
     }
 

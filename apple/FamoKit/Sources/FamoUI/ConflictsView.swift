@@ -2,6 +2,7 @@ import FamoKit
 import SwiftUI
 
 /// Lists task conflicts and the Project and Board conflict, with "resolve all".
+/// Labels and choices follow the Mac and web conflict dialog.
 public struct ConflictsView: View {
     @Bindable var model: AppModel
     @State private var confirmingAll = false
@@ -11,7 +12,7 @@ public struct ConflictsView: View {
     public var body: some View {
         List {
             if model.conflictCount == 0 {
-                ContentUnavailableView(L10n.noSyncConflicts, systemImage: "checkmark.icloud")
+                ContentUnavailableView(L10n.syncConflictsEmpty, systemImage: "checkmark.icloud")
             } else {
                 Section {
                     ForEach(model.syncStatus.conflicts, id: \.taskID) { conflict in
@@ -31,99 +32,108 @@ public struct ConflictsView: View {
             }
             if let collection = model.syncStatus.collections?.conflict {
                 Section {
-                    Text(L10n.conflictCollectionsDescription)
-                    Button(L10n.keepMine) { model.resolveCollections(collection, keepLocal: true) }
-                    Button(L10n.keepTheirs) { model.resolveCollections(collection, keepLocal: false) }
+                    Text(L10n.syncConflictCollectionsDescription)
+                    Button(L10n.syncConflictKeepMine) { model.resolveCollections(collection, keepLocal: true) }
+                    Button(L10n.syncConflictKeepTheirs) { model.resolveCollections(collection, keepLocal: false) }
                 } header: {
-                    Text(L10n.conflictCollections)
+                    Text(L10n.syncConflictCollectionsTitle)
                 }
             }
             if let error = model.lastError {
-                Section { Text(error).foregroundStyle(.red) }
+                Section { Text(error == L10n.saveFailed ? L10n.syncConflictStale : error).foregroundStyle(.red) }
             }
         }
         .famoListStyle()
-        .navigationTitle(L10n.syncConflicts)
+        .navigationTitle(L10n.syncConflictsTitle)
         .navigationDestination(for: ConflictRoute.self) { ConflictDetailView(model: model, taskID: $0.taskID) }
         .toolbar {
             ToolbarItem {
-                Button(L10n.resolveAllConflicts) { confirmingAll = true }
+                Button(L10n.syncConflictsResolveAll) { confirmingAll = true }
                     .disabled(model.conflictCount == 0)
             }
         }
-        .confirmationDialog(L10n.resolveAllConflicts, isPresented: $confirmingAll, titleVisibility: .visible) {
-            Button(L10n.keepAllMine) { model.resolveAllConflicts(keepLocal: true) }
-            Button(L10n.keepAllTheirs) { model.resolveAllConflicts(keepLocal: false) }
+        .confirmationDialog(L10n.syncConflictsResolveAll, isPresented: $confirmingAll, titleVisibility: .visible) {
+            Button(L10n.syncConflictsKeepAllMine) { model.resolveAllConflicts(keepLocal: true) }
+            Button(L10n.syncConflictsKeepAllTheirs) { model.resolveAllConflicts(keepLocal: false) }
         } message: {
-            Text(L10n.resolveAllConflictsDescription)
+            Text(L10n.syncConflictsResolveAllDescription)
         }
         .onAppear { model.reload() }
     }
 }
 
-/// Local-versus-server comparison for one task, with keep mine, keep
-/// theirs, and per-field choices.
+/// Local-versus-server comparison for one task, with whole-version choices
+/// and, when both versions exist, per-field choices.
 struct ConflictDetailView: View {
     @Bindable var model: AppModel
     let taskID: String
     @Environment(\.dismiss) private var dismiss
-    @State private var choices: [ConflictField: ConflictSide] = [:]
+    @State private var fields: [ConflictField: ConflictSide] = [:]
 
     var body: some View {
         Group {
             if let conflict = model.conflict(taskID: taskID) {
                 content(conflict)
             } else {
-                ContentUnavailableView(L10n.noSyncConflicts, systemImage: "checkmark.icloud")
+                ContentUnavailableView(L10n.syncConflictsEmpty, systemImage: "checkmark.icloud")
             }
         }
-        .navigationTitle(model.conflict(taskID: taskID)?.local.title ?? L10n.syncConflicts)
+        .navigationTitle(model.conflict(taskID: taskID)?.local.title ?? L10n.syncConflictsTitle)
         .famoInlineTitle()
     }
 
     private func content(_ conflict: SyncConflict) -> some View {
-        let fields = conflict.differingFields
+        let mergeable = conflict.allowsFieldChoices
+        let differing = conflict.differingFields
+        let labels = ConflictText.choiceLabels(conflict.kind)
         return List {
-            if let note = ConflictText.kind(conflict.kind) {
-                Section { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+            Section {
+                Text(ConflictText.summary(conflict)).foregroundStyle(conflict.kind == .edited ? .primary : Color.orange)
+            }
+            if conflict.kind != .edited {
+                Section(L10n.syncConflictFieldStatus) {
+                    LabeledContent(L10n.syncConflictMine, value: ConflictText.existence(conflict.local))
+                    LabeledContent(L10n.syncConflictTheirs, value: ConflictText.existence(conflict.remote))
+                }
             }
             if let remote = conflict.remote {
-                ForEach(fields, id: \.self) { field in
+                ForEach(differing, id: \.self) { field in
                     Section(ConflictText.fieldName(field)) {
-                        choice(field, side: .local, task: conflict.local, enabled: conflict.allowsFieldChoices)
-                        choice(field, side: .remote, task: remote, enabled: conflict.allowsFieldChoices)
+                        choice(field, side: .local, task: conflict.local, enabled: mergeable)
+                        choice(field, side: .remote, task: remote, enabled: mergeable)
                     }
                 }
             } else {
-                Section(L10n.conflictThisDevice) {
+                Section(L10n.syncConflictMine) {
                     ForEach(ConflictField.allCases, id: \.self) { field in
-                        LabeledContent(ConflictText.fieldName(field), value: ConflictText.value(field, of: conflict.local, model: model))
+                        LabeledContent(ConflictText.fieldName(field),
+                                       value: ConflictText.value(field, of: conflict.local, model: model))
                     }
                 }
             }
             Section {
-                Button(L10n.keepMine) { finish { model.resolve(conflict, keepLocal: true) } }
-                Button(L10n.keepTheirs) { finish { model.resolve(conflict, keepLocal: false) } }
-                if conflict.allowsFieldChoices && fields.count > 1 {
-                    Button(L10n.applyFieldChoices) { finish { model.resolve(conflict, choices: choices) } }
-                        .disabled(Set(fields.map { choices[$0] ?? .local }).count < 2)
+                Button(labels.local) { finish { model.resolve(conflict, .keepLocal) } }
+                Button(labels.remote) { finish { model.resolve(conflict, .keepRemote) } }
+                if mergeable && !differing.isEmpty {
+                    Button(L10n.syncConflictSaveMerge) { finish { model.resolve(conflict, .merge(fields)) } }
                 }
             } footer: {
-                if conflict.allowsFieldChoices && fields.count > 1 { Text(L10n.chooseFieldVersions) }
+                if mergeable && !differing.isEmpty { Text(L10n.syncConflictChoosePerField) }
             }
             if let error = model.lastError {
-                Section { Text(error).foregroundStyle(.red) }
+                Section { Text(error == L10n.saveFailed ? L10n.syncConflictStale : error).foregroundStyle(.red) }
             }
         }
         .famoListStyle()
     }
 
     private func choice(_ field: ConflictField, side: ConflictSide, task: FamoTask, enabled: Bool) -> some View {
-        let selected = (choices[field] ?? .local) == side
-        let source = side == .local ? L10n.conflictThisDevice : L10n.conflictServer
+        let selected = (fields[field] ?? .local) == side
+        let source = side == .local ? L10n.syncConflictMine : L10n.syncConflictTheirs
+        let name = ConflictText.fieldName(field)
         let value = ConflictText.value(field, of: task, model: model)
         return Button {
-            choices[field] = side
+            fields[field] = side
         } label: {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -141,7 +151,8 @@ struct ConflictDetailView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L10n.conflictChoiceValue(source, value))
+        .accessibilityLabel(side == .local ? L10n.syncConflictUseMine(name) : L10n.syncConflictUseTheirs(name))
+        .accessibilityValue(value)
         .accessibilityAddTraits(enabled && selected ? .isSelected : [])
     }
 
@@ -151,15 +162,16 @@ struct ConflictDetailView: View {
     }
 }
 
+/// Field names, values, and summaries shared with the Mac and web dialog.
 enum ConflictText {
     static func fieldName(_ field: ConflictField) -> String {
         switch field {
-        case .title: L10n.taskTitle
-        case .notes: L10n.notes
-        case .date: L10n.taskDate
-        case .project: L10n.project
-        case .completed: L10n.completed
-        case .links: L10n.relatedLinks
+        case .title: L10n.syncConflictFieldTitle
+        case .notes: L10n.syncConflictFieldNotes
+        case .date: L10n.syncConflictFieldDate
+        case .project: L10n.syncConflictFieldProject
+        case .completed: L10n.syncConflictFieldCompleted
+        case .links: L10n.syncConflictFieldLinks
         }
     }
 
@@ -167,24 +179,39 @@ enum ConflictText {
     static func value(_ field: ConflictField, of task: FamoTask, model: AppModel) -> String {
         switch field {
         case .title: task.title
-        case .notes: task.description.isEmpty ? "—" : task.description
-        case .date: task.scheduledDate.isEmpty ? L10n.undated : displayDate(task.scheduledDate)
-        case .project: task.projectID.isEmpty ? L10n.unassigned : model.project(id: task.projectID)?.name ?? L10n.unassigned
-        case .completed: task.isCompleted ? L10n.completed : L10n.statisticsOpen
-        case .links: task.links.isEmpty ? L10n.noLinks : task.links.map(\.url).joined(separator: "\n")
+        case .notes: task.description.isEmpty ? L10n.syncConflictNoNotes : task.description
+        case .date: task.scheduledDate.isEmpty ? L10n.syncConflictNoDate : displayDate(task.scheduledDate)
+        case .project:
+            task.projectID.isEmpty ? L10n.syncConflictNoProject
+                : model.project(id: task.projectID)?.name ?? L10n.syncConflictProjectNotSynced
+        case .completed:
+            task.completedAt.map { L10n.syncConflictCompletedAt($0.date.formatted(date: .abbreviated, time: .shortened)) }
+                ?? L10n.syncConflictOpenTask
+        case .links: task.links.isEmpty ? L10n.syncConflictNoLinks : task.links.map(\.url).joined(separator: "\n")
         }
     }
 
-    static func kind(_ kind: SyncConflict.Kind) -> String? {
-        switch kind {
-        case .edited: nil
-        case .deletedOnServer: L10n.conflictDeletedOnServer
-        case .deletedHere: L10n.conflictDeletedHere
-        case .missingOnServer: L10n.conflictMissingOnServer
-        }
+    static func existence(_ task: FamoTask?) -> String {
+        guard let task else { return L10n.syncConflictMissing }
+        return task.isDeleted ? L10n.syncConflictDeleted : L10n.syncConflictActive
     }
 
     static func summary(_ conflict: SyncConflict) -> String {
-        kind(conflict.kind) ?? conflict.differingFields.map(fieldName).formatted(.list(type: .and))
+        switch conflict.kind {
+        case .localDeleted: L10n.syncConflictLocalDeleted
+        case .remoteDeleted: L10n.syncConflictRemoteDeleted
+        case .remoteMissing: L10n.syncConflictRemoteMissing
+        case .edited: L10n.syncConflictEdited(conflict.differingFields.map(fieldName).joined(separator: ", "))
+        }
+    }
+
+    /// Whole-version button labels for each kind: (keep local, keep remote).
+    static func choiceLabels(_ kind: SyncConflict.Kind) -> (local: String, remote: String) {
+        switch kind {
+        case .localDeleted: (L10n.syncConflictKeepDeleted, L10n.syncConflictRestoreTheirs)
+        case .remoteDeleted: (L10n.syncConflictKeepMyEdit, L10n.syncConflictAcceptDeletion)
+        case .remoteMissing: (L10n.syncConflictUploadMine, L10n.syncConflictRemoveHere)
+        case .edited: (L10n.syncConflictKeepMine, L10n.syncConflictKeepTheirs)
+        }
     }
 }

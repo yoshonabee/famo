@@ -1,30 +1,31 @@
 import Foundation
 
-/// The task fields a person compares and chooses between when resolving a
-/// sync conflict. Every client offers the same fields with the same meaning:
+// Conflict review, ported from `internal/tasks/sync_resolve.go`. The Go
+// store, the CLI, the local web API, and this client share the same fields,
+// kinds, merge rules, and errors.
+
+/// Task fields that can be chosen independently when merging a conflict,
+/// in display order (Go's `ConflictFields`):
 ///
 /// - `title`: `title`
 /// - `notes`: `description`
-/// - `date`: `scheduled_date` (empty means undated)
-/// - `project`: `project_id` (empty means unassigned)
-/// - `completed`: `completed_at`; compared by whether the task is completed,
-///   and the chosen side's timestamp is kept as is
+/// - `date`: `scheduled_date`
+/// - `project`: `project_id`
+/// - `completed`: `completed_at`; equal when both are open or both were
+///   completed at the same instant
 /// - `links`: the whole `links` list, in order
-///
-/// Deletion is not a field: when either side deleted the task, only keeping
-/// one whole version is offered.
 public enum ConflictField: String, CaseIterable, Sendable, Hashable, Codable {
     case title, notes, date, project, completed, links
 
-    /// Whether `local` and `remote` differ in this field.
+    /// Whether `local` and `remote` differ in this field (Go's `sameConflictField`, negated).
     public func differs(_ local: FamoTask, _ remote: FamoTask) -> Bool {
         switch self {
         case .title: local.title != remote.title
         case .notes: local.description != remote.description
         case .date: local.scheduledDate != remote.scheduledDate
         case .project: local.projectID != remote.projectID
-        case .completed: local.isCompleted != remote.isCompleted
-        case .links: local.links.map(\.url) != remote.links.map(\.url)
+        case .completed: local.completedAt?.date != remote.completedAt?.date
+        case .links: local.links != remote.links
         }
     }
 
@@ -41,6 +42,7 @@ public enum ConflictField: String, CaseIterable, Sendable, Hashable, Codable {
     }
 }
 
+/// The source of a field in a merge (Go's `ConflictKeepLocal` / `ConflictKeepRemote`).
 public enum ConflictSide: String, Sendable, Hashable, Codable {
     /// This device's draft ("keep mine").
     case local
@@ -48,23 +50,41 @@ public enum ConflictSide: String, Sendable, Hashable, Codable {
     case remote
 }
 
+/// A whole version, or a source per field (Go's `TaskConflictResolution`).
+/// Fields omitted from a merge keep the local value.
+public enum TaskConflictResolution: Sendable, Hashable {
+    case keepLocal
+    case keepRemote
+    case merge([ConflictField: ConflictSide])
+}
+
 extension SyncConflict {
-    public enum Kind: Sendable, Hashable {
-        /// Both sides edited the task; fields can be chosen one by one.
+    /// Which side changed the task's existence (Go's `Kind`).
+    public enum Kind: String, Sendable, Hashable {
+        /// Both versions exist (including when both sides deleted the task).
         case edited
-        /// The server deleted the task; this device edited it.
-        case deletedOnServer
         /// This device deleted the task; the server edited it.
-        case deletedHere
-        /// The server never had the task.
-        case missingOnServer
+        case localDeleted = "local_deleted"
+        /// The server deleted the task; this device edited it.
+        case remoteDeleted = "remote_deleted"
+        /// The server has no version of the task.
+        case remoteMissing = "remote_missing"
     }
 
     public var kind: Kind {
-        guard let remote else { return .missingOnServer }
-        if remote.isDeleted { return .deletedOnServer }
-        if local.isDeleted { return .deletedHere }
-        return .edited
+        guard let remote else { return .remoteMissing }
+        switch (local.isDeleted, remote.isDeleted) {
+        case (true, false): return .localDeleted
+        case (false, true): return .remoteDeleted
+        default: return .edited
+        }
+    }
+
+    /// Whether a per-field merge applies (Go's `Mergeable`): only two live
+    /// versions can be merged; a deletion is a whole-version choice.
+    public var allowsFieldChoices: Bool {
+        guard let remote else { return false }
+        return !local.isDeleted && !remote.isDeleted
     }
 
     /// Fields that differ between the local draft and the server snapshot, in display order.
@@ -72,20 +92,38 @@ extension SyncConflict {
         guard let remote else { return [] }
         return ConflictField.allCases.filter { $0.differs(local, remote) }
     }
-
-    /// Whether per-field choices are possible for this conflict.
-    public var allowsFieldChoices: Bool { kind == .edited }
 }
 
 public enum ConflictMerge {
-    /// Builds the draft for a per-field resolution. Fields without a choice
-    /// keep the local value. The result keeps the local identity, creation
-    /// time, and deletion state; the store assigns version and update time.
-    public static func merge(local: FamoTask, remote: FamoTask, choices: [ConflictField: ConflictSide]) -> FamoTask {
+    public enum Outcome: Equatable, Sendable {
+        /// The selection matches the local version; resolve as keep local.
+        case keepLocal
+        /// The selection matches the remote version; resolve as keep remote.
+        case keepRemote
+        /// The merged draft, with `updatedAt` set to the merge time.
+        case merged(FamoTask)
+    }
+
+    /// Builds the merged draft (Go's `mergeConflict`). When the result has
+    /// the same content as one side, that whole-version choice is returned
+    /// instead, so those paths stay identical.
+    public static func merge(local: FamoTask, remote: FamoTask?, fields: [ConflictField: ConflictSide],
+                             now: Timestamp) throws -> Outcome {
+        guard let remote, !local.isDeleted, !remote.isDeleted else {
+            throw FamoError.invalid("Deleted tasks cannot be merged by field")
+        }
         var merged = local
-        for field in ConflictField.allCases where choices[field] == .remote {
+        for field in ConflictField.allCases where fields[field] == .remote {
             field.copy(from: remote, into: &merged)
         }
-        return merged
+        if sameContent(merged, local) { return .keepLocal }
+        if sameContent(merged, remote) { return .keepRemote }
+        try TaskRules.validate(merged)
+        merged.updatedAt = now
+        return .merged(merged)
+    }
+
+    static func sameContent(_ a: FamoTask, _ b: FamoTask) -> Bool {
+        !ConflictField.allCases.contains { $0.differs(a, b) } && a.isDeleted == b.isDeleted
     }
 }

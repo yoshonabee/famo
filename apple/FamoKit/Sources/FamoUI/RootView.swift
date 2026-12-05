@@ -90,7 +90,7 @@ struct SettingsHubView: View {
                     }
                 }
                 NavigationLink(value: SettingsRoute.conflicts) {
-                    Label(L10n.syncConflicts, systemImage: "exclamationmark.triangle")
+                    Label(L10n.syncConflictsTitle, systemImage: "exclamationmark.triangle")
                         .badge(model.conflictCount)
                 }
             }
