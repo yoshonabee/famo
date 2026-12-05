@@ -17,11 +17,17 @@ import (
 )
 
 func New(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, true)
+	return newHandler(store, assets, localOnly(false), true)
+}
+
+// NewDev is like New but also accepts requests from the Vite dev server
+// origin (http://localhost:5173), for use with `make dev-api`.
+func NewDev(store *tasks.Store, assets fs.FS) http.Handler {
+	return newHandler(store, assets, localOnly(true), true)
 }
 
 func NewDesktopAPI(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, false)
+	return newHandler(store, assets, localOnly(false), false)
 }
 
 // NewEmbedded serves the same API inside Wails' in-process asset server.
@@ -214,10 +220,20 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 			return
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		http.FileServer(http.FS(assets)).ServeHTTP(w, r)
 	})
 	return r
 }
+
+// contentSecurityPolicy is sent with the bundled UI. Scripts, connections and
+// all other resources are limited to the same origin; inline scripts, eval,
+// plugins and framing are disallowed. Inline styles remain allowed because the
+// UI sets style attributes for dynamic sizes and colors.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; " +
+	"base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
 func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -232,7 +248,11 @@ func recoverer(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-func localOnly(next http.Handler) http.Handler {
+func localOnly(devOrigins bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return localOnlyHandler(next, devOrigins) }
+}
+
+func localOnlyHandler(next http.Handler, devOrigins bool) http.Handler {
 	next = requireJSON(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
@@ -245,7 +265,7 @@ func localOnly(next http.Handler) http.Handler {
 		}
 		if origin := r.Header.Get("Origin"); origin != "" {
 			u, err := url.Parse(origin)
-			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Host != r.Host && u.Host != "localhost:5173" && u.Host != "127.0.0.1:5173") {
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Host != r.Host && !(devOrigins && (u.Host == "localhost:5173" || u.Host == "127.0.0.1:5173"))) {
 				http.Error(w, "不允許的來源", 403)
 				return
 			}

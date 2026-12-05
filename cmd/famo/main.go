@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -13,11 +14,25 @@ import (
 	"syscall"
 	"time"
 
+	"famo/internal/agent"
 	"famo/internal/server"
 	"famo/internal/syncclient"
 	"famo/internal/tasks"
 	"famo/web"
 )
+
+// checkListenAddr refuses non-loopback listen addresses unless allowRemote is
+// set, and prints a warning when it is.
+func checkListenAddr(addr string, allowRemote bool, warn io.Writer) error {
+	if agent.IsLoopbackListenAddr(addr) {
+		return nil
+	}
+	if !allowRemote {
+		return fmt.Errorf("refusing to listen on non-loopback address %q; use a loopback IP such as 127.0.0.1:8787, or pass -allow-remote to opt in", addr)
+	}
+	fmt.Fprintf(warn, "WARNING: listening on non-loopback address %q (-allow-remote). Famo has no authentication. Requests whose Host header is not a loopback name are always rejected, so remote access requires a reverse proxy or tunnel that rewrites the Host header to a loopback name; anyone who can reach that proxy can read and change your data.\n", addr)
+	return nil
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -44,8 +59,13 @@ func main() {
 	}
 	addr := flag.String("addr", "127.0.0.1:8787", "本機監聽位址")
 	data := flag.String("db", "data/famo.db", "SQLite 檔案位置")
+	allowRemote := flag.Bool("allow-remote", false, "Allow -addr to listen on a non-loopback address")
+	dev := flag.Bool("dev", false, "Development mode: also accept requests from the Vite dev server (http://localhost:5173)")
 	syncPath := flag.String("sync-config", "", "Sync configuration file")
 	flag.Parse()
+	if err := checkListenAddr(*addr, *allowRemote, os.Stderr); err != nil {
+		log.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(*data), 0700); err != nil {
 		log.Fatal(err)
 	}
@@ -74,7 +94,11 @@ func main() {
 			<-done
 		}()
 	}
-	srv := &http.Server{Addr: *addr, Handler: server.New(store, web.Assets()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	handler := server.New(store, web.Assets())
+	if *dev {
+		handler = server.NewDev(store, web.Assets())
+	}
+	srv := &http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
