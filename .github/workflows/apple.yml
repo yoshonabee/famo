@@ -64,11 +64,13 @@ jobs:
           app=build/apple/Build/Products/Debug-iphonesimulator/Famo.app
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           device=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
-          ios = sorted((runtime, d) for runtime, items in devices.items() if "iOS" in runtime for d in items)
-          phones = [d for _, d in ios if d["name"].startswith("iPhone")]
-          print(phones[-1]["udid"])')
+          def version(runtime):
+              return [int(n) for n in re.findall(r"\d+", runtime.split("iOS-")[-1])]
+          phones = [(version(runtime), d["name"], d["udid"]) for runtime, items in devices.items()
+                    if ".iOS-" in runtime for d in items if d["name"].startswith("iPhone")]
+          print(max(phones)[2])')
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
