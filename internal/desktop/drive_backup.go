@@ -49,6 +49,7 @@ type DriveBackupResult struct {
 type driveClient struct {
 	endpoint  oauth2.Endpoint
 	uploadURL string
+	filesURL  string // Drive files collection; empty selects Google's endpoint.
 	http      *http.Client
 }
 
@@ -218,7 +219,11 @@ func (c driveClient) upload(ctx context.Context, token *oauth2.Token, path strin
 	if err != nil {
 		return DriveBackupResult{}, fmt.Errorf("無法讀取備份大小：%w", err)
 	}
-	metadata, err := json.Marshal(map[string]string{"name": info.Name(), "mimeType": driveMIME})
+	metadata, err := json.Marshal(map[string]any{
+		"name": info.Name(), "mimeType": driveMIME,
+		// Lets the restore list show which Famo made the backup.
+		"appProperties": map[string]string{"famoVersion": appVersion(), "famoSchema": strconv.Itoa(tasks.SupportedSchemaVersion)},
+	})
 	if err != nil {
 		return DriveBackupResult{}, err
 	}
