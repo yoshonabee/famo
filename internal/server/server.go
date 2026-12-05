@@ -78,6 +78,9 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 			})
 			syncConflictRoutes(r, store)
 		}
+		if settingsEditable {
+			importRoutes(r, store)
+		}
 		projectRoutes(r, store, settingsEditable)
 		boardRoutes(r, store)
 		r.Get("/tasks", func(w http.ResponseWriter, r *http.Request) {

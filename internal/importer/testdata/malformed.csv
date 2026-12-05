@@ -1,0 +1,11 @@
+TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,DATE
+task,Good row,,4,1,
+task,Bad "bare" quote,,4,1,
+task,After the bad row,,4,1,
+note,Note on the task above,,,,
+section,Empty section,,,,
+note,Note with no task,,,,
+bogus,Strange row,,,,
+task,,,4,1,
+task,Bad indent,,9,zero,
+task,Short row

@@ -3476,3 +3476,109 @@ label:has(> input:checked) .theme-check {
   gap: 8px;
   justify-content: flex-end;
 }
+
+.todoist-import-body {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+}
+.todoist-import-heading {
+  font-size: 15px;
+  font-weight: 600;
+}
+.todoist-import-files {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.todoist-import-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.todoist-import-files li:only-child:not(:has(button)) {
+  border-style: dashed;
+}
+.todoist-import-fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+.todoist-import-fieldset legend {
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+}
+.todoist-import-fieldset > label:not(.field) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.todoist-import-indent {
+  margin-left: 24px;
+}
+.todoist-import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.todoist-import-table caption {
+  margin-bottom: 6px;
+  text-align: left;
+  font-weight: 600;
+}
+.todoist-import-table :is(th, td) {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.todoist-import-table thead th {
+  color: var(--muted-foreground);
+  font-weight: 600;
+}
+.todoist-import-table tbody th {
+  font-weight: 500;
+}
+.todoist-import-description {
+  display: -webkit-box;
+  max-width: 28rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  white-space: pre-wrap;
+  color: var(--muted-foreground);
+}
+.todoist-import-note {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+.todoist-import-warnings {
+  font-size: 13px;
+}
+.todoist-import-warnings summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.todoist-import-warnings ul {
+  display: grid;
+  gap: 4px;
+  max-height: 10rem;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  overflow-y: auto;
+}
