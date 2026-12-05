@@ -4,6 +4,10 @@
 /// Triggers enqueue sync operations in the same transaction as each write,
 /// exactly as the Go store does, so no edit can be lost between a write and
 /// its queue entry.
+///
+/// SQL here runs on the system SQLite, which is older on iOS 17 and on
+/// macOS CI than on a current Mac (for example, no aggregate `ORDER BY`).
+/// Avoid features newer than SQLite 3.39.
 enum Schema {
     static let defaultProjectColor = Project.defaultColor
     static let defaultBoardIcon = Board.defaultIcon

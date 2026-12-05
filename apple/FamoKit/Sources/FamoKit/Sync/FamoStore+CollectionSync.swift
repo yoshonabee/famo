@@ -167,11 +167,11 @@ extension FamoStore {
         }
         let boards = try Row.fetchAll(db, sql: """
             SELECT b.id,b.name,b.icon,(
-                SELECT json_group_array(project_id ORDER BY project_id) FROM board_projects WHERE board_id=b.id
+                SELECT json_group_array(project_id) FROM board_projects WHERE board_id=b.id
             ) AS project_ids FROM boards b ORDER BY b.id
             """).map { row in
                 SyncBoard(id: row["id"], name: row["name"], icon: row["icon"],
-                          projectIDs: try JSON.decode([String].self, from: row["project_ids"] as String))
+                          projectIDs: try JSON.decode([String].self, from: row["project_ids"] as String).sorted())
             }
         return CollectionContent(projects: projects, boards: boards)
     }

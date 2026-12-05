@@ -97,12 +97,12 @@ extension FamoStore {
         try writer.read { db in
             try Row.fetchAll(db, sql: """
                 SELECT b.id,b.name,b.icon,b.version,(
-                    SELECT json_group_array(project_id ORDER BY project_id) FROM board_projects WHERE board_id=b.id
+                    SELECT json_group_array(project_id) FROM board_projects WHERE board_id=b.id
                 ) AS project_ids
                 FROM boards AS b ORDER BY b.name,b.id
                 """).map { row in
                     Board(id: row["id"], name: row["name"], icon: row["icon"],
-                          projectIDs: try JSON.decode([String].self, from: row["project_ids"] as String),
+                          projectIDs: try JSON.decode([String].self, from: row["project_ids"] as String).sorted(),
                           version: row["version"])
                 }
         }
