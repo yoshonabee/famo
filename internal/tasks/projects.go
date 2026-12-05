@@ -102,7 +102,7 @@ func (s *Store) ReorderProjects(ctx context.Context, ids []string) error {
 
 func validateProjectInput(in ProjectInput) (ProjectInput, error) {
 	in.Name = strings.TrimSpace(in.Name)
-	if in.Name == "" || utf8.RuneCountInString(in.Name) > 80 || strings.ContainsAny(in.Name, "\x00\r\n") {
+	if in.Name == "" || utf8.RuneCountInString(in.Name) > MaxProjectNameLength || strings.ContainsAny(in.Name, "\x00\r\n") {
 		return ProjectInput{}, fmt.Errorf("%w：Project 名稱須為 1 到 80 個字元，且不可換行", ErrInvalid)
 	}
 	if in.Color != nil {

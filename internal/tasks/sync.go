@@ -33,6 +33,8 @@ type SyncConflict struct {
 type SyncRejection struct {
 	TaskID string `json:"task_id"`
 	Status int    `json:"status"`
+	// Code is the protocol error code, such as limit_exceeded or quota_exceeded.
+	Code string `json:"code,omitempty"`
 }
 
 type SyncStatus struct {
@@ -80,7 +82,14 @@ CREATE TABLE IF NOT EXISTS sync_deferred (
 );
 CREATE TABLE IF NOT EXISTS sync_rejections (
     task_id TEXT PRIMARY KEY NOT NULL,
-    status INTEGER NOT NULL
+    status INTEGER NOT NULL,
+    code TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS sync_resync (
+    id INTEGER PRIMARY KEY CHECK(id=1)
+);
+CREATE TABLE IF NOT EXISTS sync_resync_seen (
+    task_id TEXT PRIMARY KEY NOT NULL
 );
 `
 
@@ -313,6 +322,11 @@ func (s *Store) RecordSyncConflict(ctx context.Context, op SyncOperation, remote
 // while it was in flight can be retried immediately using its unchanged base
 // version. Otherwise a future local edit replaces the rejected snapshot.
 func (s *Store) RecordSyncRejection(ctx context.Context, op SyncOperation, status int) error {
+	return s.RecordSyncRejectionCode(ctx, op, status, "")
+}
+
+// RecordSyncRejectionCode also keeps the protocol error code for status output.
+func (s *Store) RecordSyncRejectionCode(ctx context.Context, op SyncOperation, status int, code string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -333,8 +347,8 @@ func (s *Store) RecordSyncRejection(ctx context.Context, op SyncOperation, statu
 	}
 	if latestID == op.OperationID {
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO sync_rejections(task_id,status) VALUES(?,?)
-			ON CONFLICT(task_id) DO UPDATE SET status=excluded.status`, op.TaskID, status)
+			INSERT INTO sync_rejections(task_id,status,code) VALUES(?,?,?)
+			ON CONFLICT(task_id) DO UPDATE SET status=excluded.status,code=excluded.code`, op.TaskID, status, code)
 	} else {
 		_, err = tx.ExecContext(ctx, `DELETE FROM sync_outbox WHERE task_id=?`, op.TaskID)
 		if err == nil {
@@ -395,6 +409,11 @@ func (s *Store) ApplySyncChanges(ctx context.Context, changes []SyncChange, curs
 			return false, err
 		}
 		changed = changed || applied
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO sync_resync_seen(task_id)
+			SELECT ? WHERE EXISTS(SELECT 1 FROM sync_resync)`, change.Task.ID); err != nil {
+			return false, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE sync_binding SET cursor=MAX(cursor,?) WHERE id=1`, cursor); err != nil {
 		return false, err
@@ -516,14 +535,14 @@ func (s *Store) SyncStatus(ctx context.Context) (SyncStatus, error) {
 	if err := rows.Err(); err != nil {
 		return SyncStatus{}, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT task_id,status FROM sync_rejections ORDER BY task_id`)
+	rows, err = tx.QueryContext(ctx, `SELECT task_id,status,code FROM sync_rejections ORDER BY task_id`)
 	if err != nil {
 		return SyncStatus{}, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var rejection SyncRejection
-		if err := rows.Scan(&rejection.TaskID, &rejection.Status); err != nil {
+		if err := rows.Scan(&rejection.TaskID, &rejection.Status, &rejection.Code); err != nil {
 			return SyncStatus{}, err
 		}
 		status.Rejections = append(status.Rejections, rejection)
@@ -615,4 +634,130 @@ func (s *Store) ResolveSyncConflict(ctx context.Context, taskID string, localVer
 		return err
 	}
 	return tx.Commit()
+}
+
+// BeginSyncResync restarts the download from cursor 0 after the server reports
+// that the cursor is older than its compaction horizon. Pending local edits are
+// kept. Remote snapshots already applied are skipped by version.
+func (s *Store) BeginSyncResync(ctx context.Context) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var active bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sync_resync)`).Scan(&active); err != nil {
+		return err
+	}
+	if !active {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_resync_seen`); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sync_resync(id) VALUES(1)`); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE sync_binding SET cursor=0 WHERE id=1`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SyncResyncActive reports whether a full download is in progress.
+func (s *Store) SyncResyncActive(ctx context.Context) (bool, error) {
+	var active bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sync_resync)`).Scan(&active)
+	return active, err
+}
+
+// FinishSyncResync runs after a full download reaches the end of the history.
+// A task that this database received from the server before, but that the
+// server no longer has, was deleted on another device and its tombstone was
+// compacted away. Such tasks are moved to Recently Deleted unless they have
+// pending local edits or an unresolved conflict, which still go through the
+// normal push and conflict flow.
+func (s *Store) FinishSyncResync(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	var active bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sync_resync)`).Scan(&active); err != nil || !active {
+		return false, err
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT v.task_id,t.document FROM sync_versions v
+		LEFT JOIN tasks t ON t.id=v.task_id
+		WHERE NOT EXISTS(SELECT 1 FROM sync_resync_seen r WHERE r.task_id=v.task_id)
+		  AND NOT EXISTS(SELECT 1 FROM sync_outbox o WHERE o.task_id=v.task_id)
+		  AND NOT EXISTS(SELECT 1 FROM sync_conflicts c WHERE c.task_id=v.task_id)`)
+	if err != nil {
+		return false, err
+	}
+	type missing struct {
+		id  string
+		doc *string
+	}
+	var gone []missing
+	for rows.Next() {
+		var m missing
+		if err := rows.Scan(&m.id, &m.doc); err != nil {
+			rows.Close()
+			return false, err
+		}
+		gone = append(gone, m)
+	}
+	if err := rows.Close(); err != nil {
+		return false, err
+	}
+	if err := suppressSyncTriggers(ctx, tx, true); err != nil {
+		return false, err
+	}
+	now := time.Now().UTC()
+	var changed bool
+	for _, m := range gone {
+		if m.doc != nil {
+			var task Task
+			if err := json.Unmarshal([]byte(*m.doc), &task); err != nil {
+				return false, err
+			}
+			if task.DeletedAt == nil {
+				task.DeletedAt = &now
+				task.UpdatedAt = now
+				task.Version++
+				raw, err := json.Marshal(task)
+				if err != nil {
+					return false, err
+				}
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE tasks SET deleted_at=?,version=?,document=? WHERE id=?`,
+					task.DeletedAt, task.Version, string(raw), task.ID); err != nil {
+					return false, err
+				}
+				changed = true
+			}
+		}
+		// The server no longer knows the task. Restoring it uploads a new task.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_versions WHERE task_id=?`, m.id); err != nil {
+			return false, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sync_deferred WHERE task_id=?`, m.id); err != nil {
+			return false, err
+		}
+	}
+	if err := suppressSyncTriggers(ctx, tx, false); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_resync_seen`); err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sync_resync`); err != nil {
+		return false, err
+	}
+	return changed, tx.Commit()
 }

@@ -17,6 +17,23 @@
   "migrations": [
     { "tag": "sync-events-v1", "new_sqlite_classes": ["SyncEvents"] }
   ],
+  // Workers Rate Limiting counts requests per key in each Cloudflare location.
+  // The account limit covers all clients of one account; the address limit
+  // applies per client IP before authentication. period must be 10 or 60
+  // seconds. Each namespace_id must be unique within the Cloudflare account.
+  // Remove a binding to disable that limit.
+  "ratelimits": [
+    {
+      "name": "SYNC_ACCOUNT_RATE_LIMITER",
+      "namespace_id": "4101",
+      "simple": { "limit": 600, "period": 60 }
+    },
+    {
+      "name": "SYNC_IP_RATE_LIMITER",
+      "namespace_id": "4102",
+      "simple": { "limit": 1200, "period": 60 }
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -32,6 +49,19 @@
     "ACCESS_AUDIENCE": "replace-with-access-application-aud",
     "ACCESS_EMAIL": "you@example.com",
     "ACCESS_SERVICE_CLIENT_ID": "replace-with-service-token-client-id",
-    "ACCESS_ACCOUNT_ID": "personal"
+    "ACCESS_ACCOUNT_ID": "personal",
+    // Per-account quotas. "0" disables a quota.
+    "SYNC_MAX_TASKS": "50000",
+    "SYNC_MAX_PROJECTS": "500",
+    "SYNC_MAX_BOARDS": "200",
+    "SYNC_MAX_STORED_BYTES": "268435456",
+    // Compaction removes superseded changes after SYNC_CHANGE_RETENTION_DAYS and
+    // deleted tasks after SYNC_TOMBSTONE_RETENTION_DAYS. Devices that stay
+    // offline longer than the tombstone window download everything again.
+    "SYNC_CHANGE_RETENTION_DAYS": "30",
+    "SYNC_TOMBSTONE_RETENTION_DAYS": "180",
+    "SYNC_COMPACTION_INTERVAL_SECONDS": "86400",
+    // Retry-After sent with HTTP 429; match the rate limit period.
+    "SYNC_RATE_LIMIT_RETRY_AFTER": "60"
   }
 }

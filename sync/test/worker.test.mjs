@@ -1,94 +1,16 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { build } from 'esbuild'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare'
-
-const fixture = JSON.parse(
-  await readFile(new URL('../protocol-v1.json', import.meta.url), 'utf8'),
-)
-const migrations = await Promise.all(
-  ['0001_sync.sql', '0002_collections.sql'].map((file) =>
-    readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'),
-  ),
-)
-const {
-  outputFiles: [{ text: script }],
-} = await build({
-  entryPoints: [new URL('../src/index.ts', import.meta.url).pathname],
-  bundle: true,
-  format: 'esm',
-  write: false,
-})
-
-const localOrigin = 'http://localhost'
-const localToken = 'test-local-token'
-
-async function start(t, options = {}) {
-  const worker = new Miniflare(
-    convertV4MiniflareOptions({
-      script,
-      modules: true,
-      compatibilityDate: '2026-11-01',
-      durableObjects: {
-        SYNC_EVENTS: { className: 'SyncEvents', useSQLite: true },
-      },
-      d1Databases: { DB: 'famo-test' },
-      serviceBindings: {
-        ASSETS: (request) => {
-          switch (new URL(request.url).pathname) {
-            case '/':
-              return new Response('<title>Famo</title>', {
-                headers: { 'Content-Type': 'text/html' },
-              })
-            case '/famo-web-build.txt':
-              return new Response('a'.repeat(64))
-            case '/assets/app.js':
-              return new Response('export {}', {
-                headers: { 'Content-Type': 'text/javascript' },
-              })
-            default:
-              return new Response(null, { status: 404 })
-          }
-        },
-      },
-      ...options,
-    }),
-  )
-  t.after(() => worker.dispose())
-  const db = await worker.getD1Database('DB')
-  await db.batch(
-    migrations.flatMap((migration) =>
-      migration
-        .trim()
-        .split(/\n\n+/)
-        .map((statement) => db.prepare(statement)),
-    ),
-  )
-  return { worker, db }
-}
-
-function request(
-  worker,
-  path,
-  { origin = localOrigin, operation, headers, local = true } = {},
-) {
-  return worker.dispatchFetch(new URL(path, origin), {
-    method: operation ? 'POST' : 'GET',
-    body: operation ? JSON.stringify(operation) : undefined,
-    headers: {
-      ...(local ? { Authorization: `Bearer ${localToken}` } : {}),
-      ...(operation ? { 'Content-Type': 'application/json' } : {}),
-      ...headers,
-    },
-  })
-}
-
-async function expectJSON(response, status, body) {
-  assert.equal(response.status, status)
-  assert.deepEqual(await response.json(), body)
-}
+import {
+  expectJSON,
+  fixture,
+  localOrigin,
+  localToken,
+  request,
+  Response,
+  start,
+  taskOperation,
+} from './harness.mjs'
 
 test('the shared fixture records only successful writes and keeps original duplicate receipts', async (t) => {
   const { worker } = await start(t, {
@@ -176,15 +98,6 @@ test('concurrent edits against the same version serialize to one new change', as
     change: { sequence: 3, task: rebased.task },
   })
 })
-
-function taskOperation(id, baseVersion, patch = {}) {
-  return {
-    operation_id: `op-${id}-${baseVersion}`,
-    task_id: id,
-    base_version: baseVersion,
-    task: { ...fixture.create.task, id, version: baseVersion + 1, ...patch },
-  }
-}
 
 test('task batches apply atomically and replay original receipts in request order', async (t) => {
   const { worker } = await start(t, {

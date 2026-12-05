@@ -267,7 +267,17 @@ function refreshTasks() {
     const limit = receivedTasks ? undefined : initialPullLimit
     let more: boolean
     do {
-      const page = await pull(cursor, limit)
+      let page: Awaited<ReturnType<typeof pull>>
+      try {
+        page = await pull(cursor, limit)
+      } catch (error) {
+        // The server compacted changes this tab never saw, including
+        // deletions. Download everything again and replace the task list.
+        if (!(error instanceof ApiError && error.status === 410) || !cursor)
+          throw error
+        await resyncTasks()
+        break
+      }
       for (const change of page.changes) applyTask(change.task)
       cursor = page.cursor
       more = page.has_more
@@ -276,6 +286,21 @@ function refreshTasks() {
   }).finally(() => {
     taskPull = undefined
   }))
+}
+
+async function resyncTasks() {
+  const fresh = new Map<string, Task>()
+  let after = 0
+  let more: boolean
+  do {
+    const page = await pull(after, initialPullLimit)
+    for (const change of page.changes) fresh.set(change.task.id, change.task)
+    after = page.cursor
+    more = page.has_more
+  } while (more)
+  tasks.clear()
+  for (const [id, task] of fresh) tasks.set(id, task)
+  cursor = after
 }
 
 function refreshCollections() {

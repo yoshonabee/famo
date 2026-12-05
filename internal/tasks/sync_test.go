@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func bindSyncTest(t *testing.T, store *Store) {
@@ -251,5 +252,92 @@ func TestSyncOutboxMigrationPreservesLegacyHeadAndCoalescesTail(t *testing.T) {
 	status, err := store.SyncStatus(ctx)
 	if err != nil || status.Pending != 0 {
 		t.Fatalf("unexpected migrated tail after acknowledging both operations: %+v, %v", status, err)
+	}
+}
+
+func TestResyncReconcilesTasksMissingFromTheServer(t *testing.T) {
+	store := openTest(t)
+	ctx := t.Context()
+	bindSyncTest(t, store)
+	now := time.Now().UTC().Truncate(time.Second)
+	remote := func(id string, version int) Task {
+		return Task{ID: id, Title: id, CreatedAt: now, UpdatedAt: now, Version: version, Links: []Link{}}
+	}
+	if _, err := store.ApplySyncChanges(ctx, []SyncChange{
+		{Sequence: 1, Task: remote("kept", 1)},
+		{Sequence: 2, Task: remote("purged", 1)},
+		{Sequence: 3, Task: remote("edited", 1)},
+	}, 3); err != nil {
+		t.Fatal(err)
+	}
+	// A local edit to a task that the server no longer has stays queued.
+	title := "Edited offline"
+	if _, err := store.Act(ctx, "edited", Action{Op: "rename", Title: &title, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	local, err := store.Create(ctx, CreateInput{Title: "Never uploaded"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.BeginSyncResync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if cursor, err := store.SyncCursor(ctx); err != nil || cursor != 0 {
+		t.Fatalf("resync cursor: %d, %v", cursor, err)
+	}
+	// Starting again keeps the tasks already seen in this resync.
+	if _, err := store.ApplySyncChanges(ctx, []SyncChange{{Sequence: 9, Task: remote("kept", 2)}}, 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BeginSyncResync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := store.FinishSyncResync(ctx); err != nil || !changed {
+		t.Fatalf("finish resync: %v, %v", changed, err)
+	}
+	if active, err := store.SyncResyncActive(ctx); err != nil || active {
+		t.Fatalf("resync still active: %v, %v", active, err)
+	}
+	for id, deleted := range map[string]bool{"kept": false, "purged": true, "edited": false, local.ID: false} {
+		_, err := store.Get(ctx, id)
+		if deleted != errors.Is(err, ErrNotFound) {
+			t.Errorf("task %s deleted=%v: %v", id, deleted, err)
+		}
+	}
+	status, err := store.SyncStatus(ctx)
+	if err != nil || status.Pending != 2 {
+		t.Fatalf("pending edits after resync: %+v, %v", status, err)
+	}
+	// The purged task left the server, so restoring it uploads a new task.
+	if _, err := store.Restore(ctx, "purged", 2); err != nil {
+		t.Fatal(err)
+	}
+	ops, err := store.SyncOperations(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range ops {
+		if op.TaskID == "purged" && op.BaseVersion != 0 {
+			t.Fatalf("restored task base version: %+v", op)
+		}
+	}
+	if changed, err := store.FinishSyncResync(ctx); err != nil || changed {
+		t.Fatalf("finish without resync: %v, %v", changed, err)
+	}
+}
+
+func TestRejectionCodesAppearInStatus(t *testing.T) {
+	store := openTest(t)
+	ctx := t.Context()
+	bindSyncTest(t, store)
+	createTest(t, store)
+	op := nextSyncOperation(t, store)
+	if err := store.RecordSyncRejectionCode(ctx, op, 422, "quota_exceeded"); err != nil {
+		t.Fatal(err)
+	}
+	status, err := store.SyncStatus(ctx)
+	if err != nil || len(status.Rejections) != 1 || status.Rejections[0].Code != "quota_exceeded" || status.Rejections[0].Status != 422 {
+		t.Fatalf("rejection status: %+v, %v", status, err)
 	}
 }
