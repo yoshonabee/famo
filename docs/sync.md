@@ -146,4 +146,4 @@ Project 和 Board 共用一個集合版本，讓 Board 的篩選關聯可與 Pro
 - `POST /api/sync/push-batch` 接收 `{operations:[...]}`，一次提交多筆上述操作。批次內的任務 ID 和操作 ID 各自必須唯一。整批成功時，按原請求順序回傳 `{changes:[...]}`，完整重送會取得原本的結果。版本衝突或只有部分操作已有紀錄時，整批回傳 HTTP 409。請求上限為 2,000,000 位元組，單筆任務仍適用 1.5 MiB 上限。 [D1 限制](https://developers.cloudflare.com/d1/platform/limits/)
 - `GET /api/sync/pull?after=0` 依序回傳 `{changes,cursor,has_more}`，下一頁從回傳的 cursor 繼續。通常單頁最多 20 筆。網頁首次載入或重整時用 `limit=1000` 批次拉取任務異動，後續的增量同步沿用預設值。API 接受 1 到 1,000 的整數 `limit`，每頁仍最多回傳 4 MiB 的任務內容。Projects 和 Boards 另走 `/collections`。刪除以包含 `deleted_at` 的任務快照傳送，清空欄位代表還原。
 - `GET /api/sync/collections` 讀取 `{version,projects,boards}`。用 `POST` 送出 `{operation_id,base_version,projects,boards}` 原子更新集合，衝突回傳 `409 {current}`，重送同一操作會得到原始回應。
-- `X-Famo-Sync-Account` 可用來核對伺服器解析的內部帳號。Go 與 TypeScript 的共用案例見 [protocol-v1.json](../sync/protocol-v1.json)。
+- `X-Famo-Sync-Account` 可用來核對伺服器解析的內部帳號。Go、TypeScript 與 Swift（`apple/FamoKit`）的共用案例見 [protocol-v1.json](../sync/protocol-v1.json)。

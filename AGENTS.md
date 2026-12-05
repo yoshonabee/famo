@@ -18,6 +18,7 @@ Famo is a local daily todo app with a Go/SQLite backend and React/TypeScript fro
 - `web/src/`: components, API helpers, and styles; reusable UI primitives live in `components/ui/`.
 - `web/e2e/`: Playwright browser tests. Go tests live beside their implementation.
 - `web/embed.go`: embeds generated `web/dist/` assets into the executable.
+- `apple/`: native SwiftUI iOS app. `FamoKit/` is a Swift package with the models, GRDB storage, and sync client; see `apple/README.md`.
 
 Use `README.md` for current behavior and `TODO.md` for planned work.
 
@@ -28,7 +29,9 @@ Requires Go 1.26.11+, Node.js 24 LTS+, and npm. Run commands from the repository
 - `cd web && npm ci`: install frontend dependencies.
 - `make dev-api` and `make dev-web`: run in separate terminals; API uses port 8787, Vite uses 5173 and proxies `/api`.
 - `make build`: install dependencies, build the frontend, and compile `bin/famo`; run with `./bin/famo`.
-- `make test`: run Go tests with race detection, TypeScript checks, and the production frontend build.
+- `make test`: run Go tests with race detection, TypeScript checks, the iOS string drift check, and the production frontend build.
+- `swift test --package-path apple/FamoKit`: run the iOS shared-logic tests, including `sync/protocol-v1.json` cases (requires Xcode or the Swift toolchain on macOS).
+- After changing `web/src/lib/messages.ts`, run `node apple/scripts/generate-strings.mjs` so the iOS String Catalog stays in sync.
 - From `web/`, `npx playwright install chromium` then `npm run test:e2e`: install the browser and run acceptance tests.
 - From `web/`, `npm run format:check` or `npm run format`: check or apply Prettier formatting.
 

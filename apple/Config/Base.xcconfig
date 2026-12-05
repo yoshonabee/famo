@@ -1,0 +1,17 @@
+// Shared build settings for the Famo iOS app.
+
+// Placeholder bundle identifier. Change it here only; the Keychain service
+// name and everything else derive from it at runtime.
+FAMO_BUNDLE_ID = dev.famo.app
+
+PRODUCT_BUNDLE_IDENTIFIER = $(FAMO_BUNDLE_ID)
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// No team is configured: simulator builds need no signing. For a device,
+// put DEVELOPMENT_TEAM (and a unique FAMO_BUNDLE_ID) in Local.xcconfig.
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+// Optional, untracked per-developer overrides.
+#include? "Local.xcconfig"
