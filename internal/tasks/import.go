@@ -86,16 +86,16 @@ func (s *Store) ImportTasks(ctx context.Context, groups []ImportGroup, dryRun bo
 				return nil, err
 			}
 		} else {
-			in, err := validateProjectInput(ProjectInput{Name: group.ProjectName})
+			name, err := validateProjectName(group.ProjectName)
 			if err != nil {
 				return nil, err
 			}
-			err = tx.QueryRowContext(ctx, `SELECT id,name FROM projects WHERE name=?`, in.Name).Scan(&result.ProjectID, &result.ProjectName)
+			err = tx.QueryRowContext(ctx, `SELECT id,name FROM projects WHERE name=?`, name).Scan(&result.ProjectID, &result.ProjectName)
 			if err != nil {
 				if !errors.Is(err, sql.ErrNoRows) {
 					return nil, err
 				}
-				result.ProjectID, result.ProjectName, result.ProjectCreated = id(), in.Name, true
+				result.ProjectID, result.ProjectName, result.ProjectCreated = id(), name, true
 				color := projectColors[rand.IntN(len(projectColors))]
 				if _, err := tx.ExecContext(ctx, `INSERT INTO projects(id,name,color,workspace_dir,workspace_prompt,version,position)
 					SELECT ?,?,?,'','',1,COALESCE(MAX(position),-1)+1 FROM projects`, result.ProjectID, result.ProjectName, color); err != nil {
