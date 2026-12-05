@@ -39,10 +39,11 @@ type Options struct {
 }
 
 const (
-	SessionCookie     = "famo_session"
-	sessionMaxAge     = 400 * 24 * time.Hour
-	touchInterval     = time.Minute
-	browserClientName = "Web browser"
+	SessionCookie = "famo_session"
+	// Browser sessions expire after this long without use; each use extends them.
+	sessionIdleTimeout = 90 * 24 * time.Hour
+	touchInterval      = time.Minute
+	browserClientName  = "Web browser"
 )
 
 type principal struct {
@@ -64,12 +65,13 @@ type authenticator struct {
 	mode       mode
 	signInCode string
 
+	now     func() time.Time
 	mu      sync.Mutex
 	touched map[string]time.Time
 }
 
 func newAuthenticator(store *tasks.Store, m mode, opts Options) *authenticator {
-	return &authenticator{store: store, mode: m, signInCode: opts.SignInCode, touched: map[string]time.Time{}}
+	return &authenticator{store: store, mode: m, signInCode: opts.SignInCode, now: time.Now, touched: map[string]time.Time{}}
 }
 
 func unauthorized(w http.ResponseWriter, code, message string) {
@@ -95,7 +97,7 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 				unauthorized(w, "invalid_token", "Use Authorization: Bearer TOKEN")
 				return
 			}
-			token, err := a.authenticate(r.Context(), strings.TrimSpace(value), tasks.TokenKindAgent)
+			token, _, err := a.authenticate(r.Context(), strings.TrimSpace(value), tasks.TokenKindAgent)
 			if errors.Is(err, tasks.ErrUnauthorized) {
 				unauthorized(w, "invalid_token", "This access token is invalid or was revoked. Run `famo-agent pair` to connect again.")
 				return
@@ -109,8 +111,11 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 		}
 		if a.mode == modeWeb {
 			if cookie, err := r.Cookie(SessionCookie); err == nil {
-				_, err := a.authenticate(r.Context(), cookie.Value, tasks.TokenKindBrowser)
+				_, touched, err := a.authenticate(r.Context(), cookie.Value, tasks.TokenKindBrowser)
 				if err == nil {
+					if touched {
+						setSessionCookie(w, cookie.Value) // slide the cookie's expiry with the session
+					}
 					next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, principal{ui: true})))
 					return
 				}
@@ -126,15 +131,24 @@ func (a *authenticator) middleware(next http.Handler) http.Handler {
 	})
 }
 
-func (a *authenticator) authenticate(ctx context.Context, secret, kind string) (tasks.APIToken, error) {
+// authenticate resolves a token of the given kind and records its use. It
+// reports whether the use was recorded, which happens at most once a minute.
+// Browser sessions idle for longer than sessionIdleTimeout are deleted.
+func (a *authenticator) authenticate(ctx context.Context, secret, kind string) (tasks.APIToken, bool, error) {
 	token, err := a.store.AuthenticateToken(ctx, secret)
 	if err != nil {
-		return tasks.APIToken{}, err
+		return tasks.APIToken{}, false, err
 	}
 	if token.Kind != kind {
-		return tasks.APIToken{}, tasks.ErrUnauthorized
+		return tasks.APIToken{}, false, tasks.ErrUnauthorized
 	}
-	now := time.Now()
+	now := a.now()
+	if token.Kind == tasks.TokenKindBrowser && sessionExpired(token, now) {
+		if err := a.store.RevokeAPIToken(ctx, token.ID); err != nil && !errors.Is(err, tasks.ErrNotFound) {
+			return tasks.APIToken{}, false, err
+		}
+		return tasks.APIToken{}, false, tasks.ErrUnauthorized
+	}
 	a.mu.Lock()
 	stale := now.Sub(a.touched[token.ID]) >= touchInterval
 	if stale {
@@ -144,15 +158,36 @@ func (a *authenticator) authenticate(ctx context.Context, secret, kind string) (
 	if stale {
 		if err := a.store.TouchAPIToken(ctx, token.ID, now); err != nil {
 			log.Printf("record token use: %v", err)
+			stale = false
 		}
 	}
-	return token, nil
+	return token, stale, nil
+}
+
+func sessionExpired(token tasks.APIToken, now time.Time) bool {
+	lastActive := token.CreatedAt
+	if token.LastUsedAt != nil {
+		lastActive = *token.LastUsedAt
+	}
+	return now.Sub(lastActive) > sessionIdleTimeout
+}
+
+func setSessionCookie(w http.ResponseWriter, secret string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: SessionCookie, Value: secret, Path: "/", MaxAge: int(sessionIdleTimeout.Seconds()),
+		HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// pruneIdleSessions deletes browser sessions that expired without use.
+func (a *authenticator) pruneIdleSessions(ctx context.Context) error {
+	return a.store.DeleteIdleAPITokens(ctx, tasks.TokenKindBrowser, a.now().Add(-sessionIdleTimeout))
 }
 
 // signIn exchanges this launch's sign-in code for a long-lived browser session.
 func (a *authenticator) signIn(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(SessionCookie); err == nil {
-		if _, err := a.authenticate(r.Context(), cookie.Value, tasks.TokenKindBrowser); err == nil {
+		if _, _, err := a.authenticate(r.Context(), cookie.Value, tasks.TokenKindBrowser); err == nil {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
 			return
 		}
@@ -163,15 +198,16 @@ func (a *authenticator) signIn(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This sign-in link is invalid or from an earlier launch. Open the link that famo printed when it started.\n此登入連結無效或已過期，請開啟 famo 啟動時顯示的連結。", http.StatusForbidden)
 		return
 	}
+	if err := a.pruneIdleSessions(r.Context()); err != nil {
+		fail(w, err)
+		return
+	}
 	_, secret, err := a.store.CreateAPIToken(r.Context(), tasks.TokenKindBrowser, browserClientName, nil)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: SessionCookie, Value: secret, Path: "/", MaxAge: int(sessionMaxAge.Seconds()),
-		HttpOnly: true, SameSite: http.SameSiteStrictMode,
-	})
+	setSessionCookie(w, secret)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

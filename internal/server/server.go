@@ -60,7 +60,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 		}
 		r.Group(func(r chi.Router) {
 			r.Use(auth.middleware)
-			protectedRoutes(r, store, m)
+			protectedRoutes(r, store, m, auth)
 		})
 	}
 	r.Route("/api", api)

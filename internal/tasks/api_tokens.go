@@ -242,6 +242,41 @@ func (s *Store) RevokeAPIToken(ctx context.Context, id string) error {
 	return nil
 }
 
+// DeleteIdleAPITokens deletes tokens of a kind last used, or if never used
+// created, before cutoff.
+func (s *Store) DeleteIdleAPITokens(ctx context.Context, kind string, cutoff time.Time) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+tokenColumns+` FROM api_tokens WHERE kind=?`, kind)
+	if err != nil {
+		return err
+	}
+	var idle []string
+	for rows.Next() {
+		token, err := scanToken(rows)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		lastActive := token.CreatedAt
+		if token.LastUsedAt != nil {
+			lastActive = *token.LastUsedAt
+		}
+		if lastActive.Before(cutoff) {
+			idle = append(idle, token.ID)
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, id := range idle {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM api_tokens WHERE id=?`, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ServerID identifies this database to local API clients, so a client can keep
 // separate tokens for separate Famo databases. It is not a credential.
 func (s *Store) ServerID(ctx context.Context) (string, error) {

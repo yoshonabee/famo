@@ -337,7 +337,7 @@ func TestBrowserSignIn(t *testing.T) {
 		t.Fatalf("sign-in: %d %v", w.Code, w.Header())
 	}
 	cookies := w.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Name != SessionCookie || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode || cookies[0].MaxAge <= 0 {
+	if len(cookies) != 1 || cookies[0].Name != SessionCookie || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode || cookies[0].MaxAge != 90*24*60*60 {
 		t.Fatalf("unexpected cookie: %+v", cookies)
 	}
 	session := map[string]string{"Cookie": SessionCookie + "=" + cookies[0].Value}
@@ -409,4 +409,85 @@ func TestAgentWritesAreAttributed(t *testing.T) {
 
 func asAgentHeader(h http.Handler, token string) http.Handler {
 	return withCredentials(h, func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) })
+}
+
+func TestBrowserSessionsExpireAfterIdle(t *testing.T) {
+	store := openStore(t)
+	ctx := t.Context()
+	now := time.Now()
+	session := func(idle time.Duration) (tasks.APIToken, string) {
+		t.Helper()
+		token, secret, err := store.CreateAPIToken(ctx, tasks.TokenKindBrowser, browserClientName, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.TouchAPIToken(ctx, token.ID, now.Add(-idle)); err != nil {
+			t.Fatal(err)
+		}
+		return token, secret
+	}
+	ids := func() map[string]bool {
+		list, err := store.ListAPITokens(ctx, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, token := range list {
+			out[token.ID] = true
+		}
+		return out
+	}
+	q := requester{t, New(store, nil, Options{})}
+	cookie := func(secret string) map[string]string {
+		return map[string]string{"Cookie": SessionCookie + "=" + secret}
+	}
+
+	active, activeSecret := session(89 * 24 * time.Hour)
+	w := q.do("GET", "/api/tasks", "", cookie(activeSecret))
+	if w.Code != 200 {
+		t.Fatalf("session used within 90 days was rejected: %d", w.Code)
+	}
+	// Each recorded use slides both the session and its cookie.
+	refreshed := w.Result().Cookies()
+	if len(refreshed) != 1 || refreshed[0].Value != activeSecret || refreshed[0].MaxAge != 90*24*60*60 || !refreshed[0].HttpOnly {
+		t.Fatalf("cookie not refreshed: %+v", refreshed)
+	}
+	list, _ := store.ListAPITokens(ctx, tasks.TokenKindBrowser)
+	for _, token := range list {
+		if token.ID == active.ID && (token.LastUsedAt == nil || time.Since(*token.LastUsedAt) > time.Minute) {
+			t.Fatalf("last use not extended: %+v", token)
+		}
+	}
+
+	expired, expiredSecret := session(91 * 24 * time.Hour)
+	w = q.do("GET", "/api/tasks", "", cookie(expiredSecret))
+	if w.Code != 401 || decodeBody[map[string]string](t, w)["code"] != "sign_in_required" {
+		t.Fatalf("idle session accepted: %d %s", w.Code, w.Body)
+	}
+	if ids()[expired.ID] {
+		t.Fatal("expired session was not deleted")
+	}
+
+	// Listing connections removes sessions that expired without being used again.
+	stale, _ := session(100 * 24 * time.Hour)
+	agent, agentSecret, err := store.CreateAPIToken(ctx, tasks.TokenKindAgent, "Old agent", tasks.DefaultAgentScopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.TouchAPIToken(ctx, agent.ID, now.Add(-200*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	listed := decodeBody[[]tasks.APIToken](t, q.do("GET", "/api/agent/connections", "", cookie(activeSecret)))
+	for _, token := range listed {
+		if token.ID == stale.ID {
+			t.Fatal("expired session listed")
+		}
+	}
+	if current := ids(); current[stale.ID] || !current[active.ID] || !current[agent.ID] {
+		t.Fatalf("unexpected tokens after pruning: %v", current)
+	}
+	// Agent tokens don't expire from inactivity; they last until revoked.
+	if w := q.do("GET", "/api/tasks", "", bearer(agentSecret)); w.Code != 200 {
+		t.Fatalf("idle agent token rejected: %d", w.Code)
+	}
 }

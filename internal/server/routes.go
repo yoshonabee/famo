@@ -75,7 +75,7 @@ func actionScope(op string) string {
 	return tasks.ScopeWrite
 }
 
-func protectedRoutes(r chi.Router, store *tasks.Store, m mode) {
+func protectedRoutes(r chi.Router, store *tasks.Store, m mode, auth *authenticator) {
 	read := func(h http.HandlerFunc) http.HandlerFunc { return require(tasks.ScopeRead, h) }
 	writeScope := func(h http.HandlerFunc) http.HandlerFunc { return require(tasks.ScopeWrite, h) }
 
@@ -118,7 +118,7 @@ func protectedRoutes(r chi.Router, store *tasks.Store, m mode) {
 			}
 			write(w, http.StatusOK, map[string]int64{"deleted_count": count})
 		}))
-		connectionRoutes(r, store)
+		connectionRoutes(r, store, auth)
 	}
 	projectRoutes(r, store)
 	boardRoutes(r, store)
@@ -247,8 +247,12 @@ func protectedRoutes(r chi.Router, store *tasks.Store, m mode) {
 	})
 }
 
-func connectionRoutes(r chi.Router, store *tasks.Store) {
+func connectionRoutes(r chi.Router, store *tasks.Store, auth *authenticator) {
 	r.Get("/agent/connections", requireUI(func(w http.ResponseWriter, r *http.Request) {
+		if err := auth.pruneIdleSessions(r.Context()); err != nil {
+			fail(w, err)
+			return
+		}
 		list, err := store.ListAPITokens(r.Context(), "")
 		if err != nil {
 			fail(w, err)

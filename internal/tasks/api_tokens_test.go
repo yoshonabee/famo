@@ -196,3 +196,39 @@ func openTestStore(t *testing.T) *Store {
 	t.Cleanup(func() { store.Close() })
 	return store
 }
+
+func TestDeleteIdleAPITokens(t *testing.T) {
+	store := openTestStore(t)
+	ctx := t.Context()
+	used, _, err := store.CreateAPIToken(ctx, TokenKindBrowser, "Web browser", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unused, _, err := store.CreateAPIToken(ctx, TokenKindBrowser, "Web browser", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, _, err := store.CreateAPIToken(ctx, TokenKindAgent, "CLI", DefaultAgentScopes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := store.TouchAPIToken(ctx, used.ID, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// Unused tokens age from creation; used ones from their last use.
+	if err := store.DeleteIdleAPITokens(ctx, TokenKindBrowser, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	list, err := store.ListAPITokens(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	remaining := map[string]bool{}
+	for _, token := range list {
+		remaining[token.ID] = true
+	}
+	if !remaining[used.ID] || remaining[unused.ID] || !remaining[agent.ID] {
+		t.Fatalf("unexpected tokens: %v", remaining)
+	}
+}
