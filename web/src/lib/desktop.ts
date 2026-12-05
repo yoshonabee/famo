@@ -38,6 +38,9 @@ export async function initializeDesktop(onTasksChanged: () => void) {
   Events.On(openBoardEvent, ({ data }) => {
     window.dispatchEvent(new CustomEvent(openBoardEvent, { detail: data }))
   })
+  Events.On(openSyncConflictsEvent, () => {
+    window.dispatchEvent(new Event(openSyncConflictsEvent))
+  })
   Events.On(shortcutEvent, ({ data }) => {
     window.dispatchEvent(new CustomEvent(shortcutEvent, { detail: data }))
   })
@@ -60,6 +63,8 @@ export async function initializeDesktop(onTasksChanged: () => void) {
 export const loginItemRefreshEvent = 'famo:login-item-refresh'
 export const openSettingsEvent = 'famo:open-settings'
 export const openBoardEvent = 'famo:open-board'
+export const openSyncConflictsEvent = 'famo:open-sync-conflicts'
+export const syncConflictsParam = 'sync-conflicts'
 export const shortcutEvent = 'famo:shortcut'
 
 // Publish only after a successful write. Each WebView owns a separate query
@@ -95,6 +100,19 @@ export async function openFamo(boardId: string) {
     return
   }
   window.location.assign(`/?${new URLSearchParams({ board: boardId })}`)
+}
+
+// The menu bar panel is too narrow for the comparison, so conflicts open in
+// the main window. The browser preview of the panel navigates there instead.
+export async function openSyncConflictsInMainWindow() {
+  if (isDesktop()) {
+    const { Call } = await import('@wailsio/runtime')
+    await Call.ByName('famo/internal/desktop.MenuBar.OpenSyncConflicts')
+    return
+  }
+  window.location.assign(
+    `/?${new URLSearchParams({ [syncConflictsParam]: '' })}`,
+  )
 }
 
 export async function hideMenuBar() {
@@ -226,6 +244,15 @@ export async function agentTool<T>(
     `famo/internal/desktop.AgentTools.${method}`,
     ...args,
   )) as T
+}
+
+export async function driveBackupCall<T>(
+  method: 'Connected' | 'Connect' | 'Disconnect' | 'Backup',
+  signal?: AbortSignal,
+): Promise<T> {
+  const { Call } = await import('@wailsio/runtime')
+  const result = Call.ByName(`famo/internal/desktop.DriveBackup.${method}`)
+  return (await (signal ? result.cancelOn(signal) : result)) as T
 }
 
 export async function copyText(text: string) {

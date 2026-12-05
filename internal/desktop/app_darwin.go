@@ -21,6 +21,7 @@ func Run(cfg Config) error {
 	syncSettings := &SyncSettings{path: cfg.syncConfigPath(), dbPath: cfg.DBPath}
 	dataExport := &DataExport{language: language}
 	menuBar := &MenuBar{refresh: make(chan struct{}, 1)}
+	driveBackup := &DriveBackup{dbPath: cfg.DBPath, client: googleDriveClient()}
 	assets := application.BundledAssetFileServer(web.Assets())
 	app := application.New(application.Options{
 		Name: "Famo", Description: "每天一小步。",
@@ -43,6 +44,7 @@ func Run(cfg Config) error {
 			application.NewService(agentTools),
 			application.NewService(syncSettings),
 			application.NewService(language),
+			application.NewService(driveBackup),
 			application.NewService(&LoginItem{}),
 		},
 		SingleInstance: &application.SingleInstanceOptions{

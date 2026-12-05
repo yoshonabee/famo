@@ -324,7 +324,7 @@ func (s *Store) ResolveCollectionConflict(ctx context.Context, token string, ver
 		return err
 	}
 	if state.conflict == nil {
-		return errors.New("no Project or Board sync conflict")
+		return conflictError{"no Project or Board sync conflict", ErrNotFound}
 	}
 	local, err := readCollectionContent(ctx, tx)
 	if err != nil {
@@ -335,7 +335,7 @@ func (s *Store) ResolveCollectionConflict(ctx context.Context, token string, ver
 		return err
 	}
 	if current != token || state.conflict.Version != version {
-		return errors.New("collection sync conflict changed; read sync status again")
+		return conflictError{"collection sync conflict changed; read sync status again", ErrConflict}
 	}
 
 	remote := *state.conflict
