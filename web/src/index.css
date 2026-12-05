@@ -3422,3 +3422,57 @@ label:has(> input:checked) .theme-check {
     padding-inline: 6px;
   }
 }
+.restore-list-area,
+.restore-confirm,
+.restore-result {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.restore-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.restore-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.restore-list li > div {
+  display: grid;
+  min-width: 0;
+}
+.restore-list span {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.restore-warning {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--accent);
+}
+.restore-warning p,
+.restore-result p,
+.restore-confirm p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.restore-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

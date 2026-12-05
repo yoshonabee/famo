@@ -2485,6 +2485,438 @@
         }
       }
     },
+    "driveRestore": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原…"
+          }
+        }
+      }
+    },
+    "driveRestoreBack": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回"
+          }
+        }
+      }
+    },
+    "driveRestoreConfirm": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore this backup"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原此備份"
+          }
+        }
+      }
+    },
+    "driveRestoreConfirmBody": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current data will be replaced by this backup. Tasks, Projects, Boards and settings added or changed after the backup will no longer be in Famo."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前資料會被這份備份取代。備份之後新增或修改的任務、Project、Board 與設定都不會保留在 Famo 中。"
+          }
+        }
+      }
+    },
+    "driveRestoreConfirmTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the backup from %1$@?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原 %1$@ 的備份？"
+          }
+        }
+      }
+    },
+    "driveRestoreDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a backup Famo uploaded to My Drive earlier."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇 Famo 先前上傳到「我的雲端硬碟」的備份。"
+          }
+        }
+      }
+    },
+    "driveRestoreDone": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored the backup from %1$@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已還原 %1$@ 的備份。"
+          }
+        }
+      }
+    },
+    "driveRestoreEmpty": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No backups made by Famo were found. Use Back up now first."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到 Famo 建立的備份。請先按「立即備份」。"
+          }
+        }
+      }
+    },
+    "driveRestoreErrorInvalid": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not a valid Famo backup, or the file is damaged. Your current data was not changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這不是有效的 Famo 備份檔，或檔案已損毀。目前的資料沒有變更。"
+          }
+        }
+      }
+    },
+    "driveRestoreErrorSafetyCopy": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save a safety copy of your current data, so the restore was cancelled. Your current data was not changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法建立目前資料的安全副本，已取消還原。目前的資料沒有變更。"
+          }
+        }
+      }
+    },
+    "driveRestoreErrorSyncMismatch": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup is tied to a different sync address or account than your current sync settings. Remove or change sync in Settings, then restore. Your current data was not changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此備份綁定另一個同步位址或帳號，無法與目前的同步設定搭配。請先在設定中移除或更換同步，再還原。目前的資料沒有變更。"
+          }
+        }
+      }
+    },
+    "driveRestoreErrorTooNew": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was made by a newer version of Famo (database version %1$@; this version supports up to %2$@). Update Famo, then restore. Your current data was not changed."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此備份由較新版本的 Famo 建立（資料庫版本 %1$@，此版本最高支援 %2$@）。請先更新 Famo 後再還原。目前的資料沒有變更。"
+          }
+        }
+      }
+    },
+    "driveRestoreItem": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the backup from %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原 %1$@ 的備份"
+          }
+        }
+      }
+    },
+    "driveRestoreListLabel": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive backups"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Drive 備份"
+          }
+        }
+      }
+    },
+    "driveRestoreLoading": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading backups…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在讀取備份清單…"
+          }
+        }
+      }
+    },
+    "driveRestoreRetry": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload list"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新讀取"
+          }
+        }
+      }
+    },
+    "driveRestoreSafetyCopy": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before restoring, Famo saves a safety copy of your current data next to the database, with a timestamp in its name."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原前，Famo 會先在資料庫旁建立目前資料的安全副本，檔名含時間戳記。"
+          }
+        }
+      }
+    },
+    "driveRestoreSafetyCopySaved": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safety copy: %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全副本：%1$@"
+          }
+        }
+      }
+    },
+    "driveRestoreSyncBody": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup is older than your current data, so the next sync may find conflicts. Famo does not reset the sync position: the one stored in the backup is kept as is, newer changes from other devices are downloaded again, and tasks that differ appear as sync conflicts where you choose to keep the local or the remote version in Famo. Changes on this Mac that were not synced yet are not uploaded; they stay only in the safety copy."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這份備份比目前的資料舊，下次同步可能出現衝突。Famo 不會重設同步位置：備份內記錄的同步位置會照原樣保留，之後其他裝置的較新內容會重新下載；內容不同的任務會顯示為同步衝突，可在 Famo 內逐一選擇保留本機或遠端版本。這台 Mac 上尚未同步的變更不會上傳，只保留在安全副本中。"
+          }
+        }
+      }
+    },
+    "driveRestoreSyncTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync is on"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已啟用同步"
+          }
+        }
+      }
+    },
+    "driveRestoreTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore from Google Drive"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從 Google Drive 還原"
+          }
+        }
+      }
+    },
+    "driveRestoreUnknownVersion": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version unknown"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本未知"
+          }
+        }
+      }
+    },
+    "driveRestoreVersion": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Famo %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Famo %1$@"
+          }
+        }
+      }
+    },
+    "driveRestoreWorking": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading, checking and restoring the backup. Please keep Famo open."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下載、檢查並還原備份。請不要結束 Famo。"
+          }
+        }
+      }
+    },
     "duplicateThemeName": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",

@@ -50,7 +50,13 @@ func DefaultAPIInfoPath() (string, error) { return agent.DefaultAPIInfoPath() }
 type Backend struct {
 	handler             http.Handler
 	external            http.Handler
-	store               *tasks.Store
+	store               atomic.Pointer[tasks.Store]
+	dbPath              string
+	cfg                 Config
+	assets              fs.FS
+	onTasksChanged      func()
+	swap                sync.RWMutex // Held for writing while the database file is replaced.
+	routes, apiRoutes   http.Handler
 	apiAddr             string
 	apiInfoPath         string
 	syncActivity        *syncclient.Activity
@@ -110,13 +116,16 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	removeStaleRestoreFiles(cfg.DBPath, time.Now())
 	b := &Backend{
-		store: store, syncActivity: syncclient.NewActivity(5 * time.Minute),
+		dbPath: cfg.DBPath, cfg: cfg, assets: assets, syncActivity: syncclient.NewActivity(5 * time.Minute),
 		apiAddr: cfg.APIAddr, apiInfoPath: cfg.APIInfoPath,
-		onSyncStatusChanged: cfg.onSyncStatusChanged,
+		onSyncStatusChanged: cfg.onSyncStatusChanged, onTasksChanged: cfg.onSyncTasksChanged,
 	}
-	b.handler = b.observeSyncWrites(server.NewEmbedded(store, assets))
-	b.external = b.observeSyncWrites(server.NewDesktopAPI(store, assets))
+	b.store.Store(store)
+	b.useStore(store)
+	b.handler = b.gate(func() http.Handler { return b.routes })
+	b.external = b.gate(func() http.Handler { return b.apiRoutes })
 	if b.apiAddr == "" {
 		b.apiAddr = DefaultAPIAddr
 	}
@@ -178,7 +187,7 @@ func (b *Backend) startSync(cfg Config) error {
 		return err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	runner, err := syncclient.New(ctx, b.store, config, cfg.onSyncTasksChanged)
+	runner, err := syncclient.New(ctx, b.store.Load(), config, cfg.onSyncTasksChanged)
 	if err != nil {
 		cancel()
 		return err
@@ -233,7 +242,7 @@ func (b *Backend) syncDetails(ctx context.Context) (SyncRuntimeDetails, error) {
 
 func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (SyncRuntimeDetails, error) {
 	details := SyncRuntimeDetails{Status: runtime.phase, LastSuccessfulAt: runtime.lastSuccessfulAt}
-	status, err := b.store.SyncStatus(ctx)
+	status, err := b.store.Load().SyncStatus(ctx)
 	if err != nil {
 		details.Status = syncclient.StatusError
 		return details, err
@@ -257,6 +266,21 @@ func (b *Backend) readSyncDetails(ctx context.Context, runtime syncRuntime) (Syn
 		details.Status = syncclient.StatusPending
 	}
 	return details, nil
+}
+
+// useStore builds the HTTP handlers served from store.
+func (b *Backend) useStore(store *tasks.Store) {
+	b.routes = b.observeSyncWrites(server.NewEmbedded(store, b.assets))
+	b.apiRoutes = b.observeSyncWrites(server.NewDesktopAPI(store, b.assets))
+}
+
+// gate keeps requests out while a restore replaces the database file.
+func (b *Backend) gate(current func() http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b.swap.RLock()
+		defer b.swap.RUnlock()
+		current().ServeHTTP(w, r)
+	})
 }
 
 // Both the embedded window and the Agent API write through these handlers.
@@ -349,12 +373,12 @@ func (b *Backend) SetAPIEnabled(enabled bool) error {
 			listener.Close()
 			return err
 		}
-		if err := b.store.SetAgentAPIEnabled(context.Background(), true); err != nil {
+		if err := b.store.Load().SetAgentAPIEnabled(context.Background(), true); err != nil {
 			return errors.Join(err, b.stopAPI())
 		}
 		return nil
 	}
-	if err := b.store.SetAgentAPIEnabled(context.Background(), enabled); err != nil {
+	if err := b.store.Load().SetAgentAPIEnabled(context.Background(), enabled); err != nil {
 		return err
 	}
 	if !enabled {
@@ -390,7 +414,7 @@ func (b *Backend) Close() error {
 		if b.stopSync != nil {
 			b.stopSync()
 		}
-		b.closeErr = errors.Join(b.stopAPI(), b.store.Close())
+		b.closeErr = errors.Join(b.stopAPI(), b.store.Load().Close())
 	}
 	return b.closeErr
 }
