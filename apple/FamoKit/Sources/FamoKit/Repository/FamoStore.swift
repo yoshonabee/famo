@@ -57,26 +57,42 @@ public final class FamoStore: Sendable {
     /// Applies an edit if `version` still matches the stored task.
     @discardableResult
     public func act(_ action: TaskAction, on id: String, version: Int) throws -> FamoTask {
-        try writer.write { db in
-            var task = try Self.activeTask(db, id: id)
-            if task.version != version { throw FamoError.conflict }
-            try TaskRules.apply(action, to: &task, now: environment.timestamp())
-            var projectToValidate = ""
-            if case .update(_, _, .some, _, _) = action {
-                projectToValidate = task.projectID
-                try Self.validateProject(db, id: projectToValidate)
-            }
-            try db.execute(sql: """
-                UPDATE tasks SET completed_at=?,deleted_at=?,version=?,document=?
-                WHERE id=? AND version=? AND deleted_at IS NULL
-                  AND (?='' OR EXISTS(SELECT 1 FROM projects WHERE id=?))
-                """, arguments: [
-                    task.completedAt?.rawValue, task.deletedAt?.rawValue, task.version, try JSON.encode(task),
-                    id, version, projectToValidate, projectToValidate,
-                ])
-            if db.changesCount != 1 { throw FamoError.conflict }
-            return task
+        try writer.write { db in try Self.apply(db, action, on: id, version: version, now: environment.timestamp()) }
+    }
+
+    /// Applies the same edit to several tasks atomically: if any task changed
+    /// since it was read, nothing is saved and the call fails with a conflict.
+    @discardableResult
+    public func act(_ action: TaskAction, on items: [TaskVersion]) throws -> [FamoTask] {
+        guard !items.isEmpty else { throw FamoError.invalid("Select at least one task") }
+        guard Set(items.map(\.id)).count == items.count, items.allSatisfy({ !$0.id.isEmpty }) else {
+            throw FamoError.invalid("Each task needs a unique ID and a valid version")
         }
+        let now = environment.timestamp()
+        return try writer.write { db in
+            try items.map { try Self.apply(db, action, on: $0.id, version: $0.version, now: now) }
+        }
+    }
+
+    static func apply(_ db: Database, _ action: TaskAction, on id: String, version: Int, now: Timestamp) throws -> FamoTask {
+        var task = try activeTask(db, id: id)
+        if task.version != version { throw FamoError.conflict }
+        try TaskRules.apply(action, to: &task, now: now)
+        var projectToValidate = ""
+        if case .update(_, _, .some, _, _) = action {
+            projectToValidate = task.projectID
+            try validateProject(db, id: projectToValidate)
+        }
+        try db.execute(sql: """
+            UPDATE tasks SET completed_at=?,deleted_at=?,version=?,document=?
+            WHERE id=? AND version=? AND deleted_at IS NULL
+              AND (?='' OR EXISTS(SELECT 1 FROM projects WHERE id=?))
+            """, arguments: [
+                task.completedAt?.rawValue, task.deletedAt?.rawValue, task.version, try JSON.encode(task),
+                id, version, projectToValidate, projectToValidate,
+            ])
+        if db.changesCount != 1 { throw FamoError.conflict }
+        return task
     }
 
     /// Replaces the selected open tasks' order slots, keeping others in place.
@@ -194,6 +210,18 @@ public final class FamoStore: Sendable {
             try db.execute(sql: "DELETE FROM tasks WHERE id IN (SELECT value FROM json_each(?))", arguments: [ids])
             return db.changesCount
         }
+    }
+
+    /// When a deleted task stops being restorable and may be purged.
+    public static func purgeDate(of task: FamoTask) -> Date? {
+        task.deletedAt.map { $0.date.addingTimeInterval(deletionRetention) }
+    }
+
+    /// Whole days left to restore a deleted task, rounded up; 0 once expired.
+    public static func daysLeftToRestore(_ task: FamoTask, now: Date) -> Int {
+        guard let purge = purgeDate(of: task) else { return 0 }
+        let remaining = purge.timeIntervalSince(now)
+        return remaining <= 0 ? 0 : Int((remaining / 86_400).rounded(.up))
     }
 
     static func canRestore(_ task: FamoTask, cutoff: Date) -> Bool {

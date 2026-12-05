@@ -115,6 +115,8 @@ public enum L10n {
   public static var `deleteProjectDescription`: String { tr("deleteProjectDescription", "Tasks in this Project will become unassigned.") }
   public static var `deleteThemeQuestion`: String { tr("deleteThemeQuestion", "Delete this theme?") }
   public static var `deletedAt`: String { tr("deletedAt", "Deleted") }
+  public static func `deletedDaysLeft`(_ p1: Any) -> String { tr("deletedDaysLeft", "%1$@ days left to restore", p1) }
+  public static var `deletedLastDay`: String { tr("deletedLastDay", "Last day to restore") }
   public static var `deletedTaskCompleted`: String { tr("deletedTaskCompleted", " · Completed") }
   public static func `deletedTaskDate`(_ p1: Any) -> String { tr("deletedTaskDate", " · Task date %1$@", p1) }
   public static var `deletedTaskList`: String { tr("deletedTaskList", "Recently deleted tasks") }
@@ -124,6 +126,7 @@ public enum L10n {
   public static var `dismissNotice`: String { tr("dismissNotice", "Dismiss notice") }
   public static var `displayLanguage`: String { tr("displayLanguage", "Display language") }
   public static var `displayedProjects`: String { tr("displayedProjects", "Displayed Projects") }
+  public static var `done`: String { tr("done", "Done") }
   public static var `draftConflict`: String { tr("draftConflict", "This task has changed. Your draft is still here.") }
   public static func `dragTask`(_ p1: Any) -> String { tr("dragTask", "Drag to reorder %1$@", p1) }
   public static var `dragToReorder`: String { tr("dragToReorder", "Drag to reorder") }
@@ -215,6 +218,7 @@ public enum L10n {
   public static var `nextMonth`: String { tr("nextMonth", "Next month") }
   public static var `nextYear`: String { tr("nextYear", "Next year") }
   public static var `nextYears`: String { tr("nextYears", "Next group of years") }
+  public static var `noBoards`: String { tr("noBoards", "No Boards yet") }
   public static var `noCompletedTasks`: String { tr("noCompletedTasks", "No completed tasks yet") }
   public static var `noDeletedTasks`: String { tr("noDeletedTasks", "No recently deleted tasks") }
   public static var `noEarlierTasks`: String { tr("noEarlierTasks", "No earlier incomplete tasks") }
@@ -302,6 +306,7 @@ public enum L10n {
   public static var `saveWorkspace`: String { tr("saveWorkspace", "Save workspace") }
   public static var `saving`: String { tr("saving", "Saving…") }
   public static var `savingDraft`: String { tr("savingDraft", "Saving") }
+  public static var `scheduleToday`: String { tr("scheduleToday", "Move to today") }
   public static var `search`: String { tr("search", "Search") }
   public static var `searchAllTasks`: String { tr("searchAllTasks", "Search all tasks") }
   public static var `searchHelp`: String { tr("searchHelp", "Search the current list. Press Enter to return.") }
@@ -311,6 +316,7 @@ public enum L10n {
   public static var `selectAllUndated`: String { tr("selectAllUndated", "Select all undated tasks") }
   public static var `selectAllVisible`: String { tr("selectAllVisible", "Select all visible tasks") }
   public static func `selectTask`(_ p1: Any) -> String { tr("selectTask", "Select task: %1$@", p1) }
+  public static var `selectTasks`: String { tr("selectTasks", "Select") }
   public static func `selectedTask`(_ p1: Any) -> String { tr("selectedTask", "Selected task: %1$@", p1) }
   public static func `selectedTaskCount`(_ p1: Any) -> String { tr("selectedTaskCount", "Selected: %1$@", p1) }
   public static var `selectionColor`: String { tr("selectionColor", "Selection background") }
@@ -327,13 +333,80 @@ public enum L10n {
   public static func `staleCollection`(_ p1: Any) -> String { tr("staleCollection", "%1$@. Close and reopen the editor, then check the latest version.", p1) }
   public static var `statistics`: String { tr("statistics", "Statistics") }
   public static var `statisticsAllProjects`: String { tr("statisticsAllProjects", "All tasks") }
+  public static var `statisticsByProject`: String { tr("statisticsByProject", "Tasks by Project") }
+  public static func `statisticsCompletedOnDay`(_ p1: Any, _ p2: Any) -> String { tr("statisticsCompletedOnDay", "%1$@: %2$@ completed", p1, p2) }
   public static var `statisticsOpen`: String { tr("statisticsOpen", "Open") }
   public static var `statisticsOverdue`: String { tr("statisticsOverdue", "Overdue") }
   public static var `statisticsOverview`: String { tr("statisticsOverview", "Task overview") }
+  public static func `statisticsProjectCounts`(_ p1: Any, _ p2: Any, _ p3: Any) -> String { tr("statisticsProjectCounts", "%1$@: %2$@ open, %3$@ completed", p1, p2, p3) }
   public static var `statisticsRecentCompletions`: String { tr("statisticsRecentCompletions", "Tasks completed in the last 7 days") }
   public static var `syncAccount`: String { tr("syncAccount", "Sync account") }
   public static var `syncClientID`: String { tr("syncClientID", "Access Client ID") }
   public static var `syncClientSecret`: String { tr("syncClientSecret", "Access Client Secret") }
+  public static var `syncConflictAcceptDeletion`: String { tr("syncConflictAcceptDeletion", "Delete it here too") }
+  public static var `syncConflictActive`: String { tr("syncConflictActive", "Not deleted") }
+  public static func `syncConflictBoardProjects`(_ p1: Any) -> String { tr("syncConflictBoardProjects", "%1$@ Projects", p1) }
+  public static var `syncConflictBoards`: String { tr("syncConflictBoards", "Boards") }
+  public static var `syncConflictChanged`: String { tr("syncConflictChanged", "Different") }
+  public static var `syncConflictChoosePerField`: String { tr("syncConflictChoosePerField", "Choose per field") }
+  public static var `syncConflictCollectionsDescription`: String { tr("syncConflictCollectionsDescription", "Projects and Boards share one version. Choose which whole set to keep.") }
+  public static var `syncConflictCollectionsTitle`: String { tr("syncConflictCollectionsTitle", "Projects and Boards") }
+  public static func `syncConflictCompletedAt`(_ p1: Any) -> String { tr("syncConflictCompletedAt", "Completed (%1$@)", p1) }
+  public static var `syncConflictDeleted`: String { tr("syncConflictDeleted", "Deleted") }
+  public static var `syncConflictDiffers`: String { tr("syncConflictDiffers", "Different") }
+  public static func `syncConflictEdited`(_ p1: Any) -> String { tr("syncConflictEdited", "This task was edited on both devices. Fields that differ: %1$@.", p1) }
+  public static var `syncConflictField`: String { tr("syncConflictField", "Field") }
+  public static var `syncConflictFieldCompleted`: String { tr("syncConflictFieldCompleted", "Completion") }
+  public static var `syncConflictFieldDate`: String { tr("syncConflictFieldDate", "Date") }
+  public static var `syncConflictFieldLinks`: String { tr("syncConflictFieldLinks", "Links") }
+  public static var `syncConflictFieldNotes`: String { tr("syncConflictFieldNotes", "Notes") }
+  public static var `syncConflictFieldProject`: String { tr("syncConflictFieldProject", "Project") }
+  public static var `syncConflictFieldStatus`: String { tr("syncConflictFieldStatus", "Status") }
+  public static var `syncConflictFieldTitle`: String { tr("syncConflictFieldTitle", "Title") }
+  public static var `syncConflictKeepDeleted`: String { tr("syncConflictKeepDeleted", "Keep it deleted") }
+  public static var `syncConflictKeepMine`: String { tr("syncConflictKeepMine", "Keep mine") }
+  public static var `syncConflictKeepMyEdit`: String { tr("syncConflictKeepMyEdit", "Keep my edit and restore") }
+  public static var `syncConflictKeepTheirs`: String { tr("syncConflictKeepTheirs", "Keep theirs") }
+  public static var `syncConflictLocalDeleted`: String { tr("syncConflictLocalDeleted", "You deleted this task on this device, but it was edited on another device.") }
+  public static var `syncConflictMine`: String { tr("syncConflictMine", "This device (mine)") }
+  public static var `syncConflictMissing`: String { tr("syncConflictMissing", "Does not exist") }
+  public static var `syncConflictNoDate`: String { tr("syncConflictNoDate", "No date") }
+  public static var `syncConflictNoLinks`: String { tr("syncConflictNoLinks", "No links") }
+  public static var `syncConflictNoNotes`: String { tr("syncConflictNoNotes", "No notes") }
+  public static var `syncConflictNoProject`: String { tr("syncConflictNoProject", "Unassigned") }
+  public static var `syncConflictNone`: String { tr("syncConflictNone", "None") }
+  public static var `syncConflictOnlyHere`: String { tr("syncConflictOnlyHere", "Only here") }
+  public static var `syncConflictOpenTask`: String { tr("syncConflictOpenTask", "Open") }
+  public static var `syncConflictProjectNotSynced`: String { tr("syncConflictProjectNotSynced", "Project not synced yet") }
+  public static var `syncConflictProjects`: String { tr("syncConflictProjects", "Projects") }
+  public static var `syncConflictRemoteDeleted`: String { tr("syncConflictRemoteDeleted", "This task was deleted on another device, but you edited it here.") }
+  public static var `syncConflictRemoteMissing`: String { tr("syncConflictRemoteMissing", "This task no longer exists on the sync server.") }
+  public static var `syncConflictRemoveHere`: String { tr("syncConflictRemoveHere", "Remove it here") }
+  public static var `syncConflictResolved`: String { tr("syncConflictResolved", "Conflict resolved. Famo uploads the result on the next sync.") }
+  public static var `syncConflictResolving`: String { tr("syncConflictResolving", "Resolving…") }
+  public static var `syncConflictRestoreTheirs`: String { tr("syncConflictRestoreTheirs", "Restore their version") }
+  public static var `syncConflictSaveMerge`: String { tr("syncConflictSaveMerge", "Save merged version") }
+  public static var `syncConflictStale`: String { tr("syncConflictStale", "This conflict just changed. The latest versions are shown; choose again.") }
+  public static var `syncConflictTheirs`: String { tr("syncConflictTheirs", "Other device (server)") }
+  public static var `syncConflictUploadMine`: String { tr("syncConflictUploadMine", "Upload mine again") }
+  public static func `syncConflictUseMine`(_ p1: Any) -> String { tr("syncConflictUseMine", "Use mine for %1$@", p1) }
+  public static func `syncConflictUseTheirs`(_ p1: Any) -> String { tr("syncConflictUseTheirs", "Use theirs for %1$@", p1) }
+  public static var `syncConflictsAllResolved`: String { tr("syncConflictsAllResolved", "All conflicts resolved. Famo uploads the results on the next sync.") }
+  public static var `syncConflictsConfirm`: String { tr("syncConflictsConfirm", "Confirm") }
+  public static func `syncConflictsConfirmMine`(_ p1: Any) -> String { tr("syncConflictsConfirmMine", "Keep your version for all %1$@ conflicts?", p1) }
+  public static func `syncConflictsConfirmTheirs`(_ p1: Any) -> String { tr("syncConflictsConfirmTheirs", "Keep the other device's version for all %1$@ conflicts?", p1) }
+  public static func `syncConflictsCount`(_ p1: Any) -> String { tr("syncConflictsCount", "Sync conflicts: %1$@", p1) }
+  public static var `syncConflictsDescription`: String { tr("syncConflictsDescription", "These items changed on this device and on another device. Choose what to keep. Famo uploads your choice on the next sync.") }
+  public static var `syncConflictsEmpty`: String { tr("syncConflictsEmpty", "There are no sync conflicts to resolve.") }
+  public static var `syncConflictsKeepAllMine`: String { tr("syncConflictsKeepAllMine", "Keep all mine") }
+  public static var `syncConflictsKeepAllTheirs`: String { tr("syncConflictsKeepAllTheirs", "Keep all theirs") }
+  public static func `syncConflictsLoadFailed`(_ p1: Any) -> String { tr("syncConflictsLoadFailed", "Could not load sync conflicts: %1$@", p1) }
+  public static var `syncConflictsLoading`: String { tr("syncConflictsLoading", "Loading sync conflicts…") }
+  public static func `syncConflictsOpen`(_ p1: Any) -> String { tr("syncConflictsOpen", "Review %1$@ sync conflicts", p1) }
+  public static func `syncConflictsPartial`(_ p1: Any) -> String { tr("syncConflictsPartial", "%1$@ conflicts changed before they could be resolved. Review them again.", p1) }
+  public static var `syncConflictsResolveAll`: String { tr("syncConflictsResolveAll", "Resolve all") }
+  public static var `syncConflictsResolveAllDescription`: String { tr("syncConflictsResolveAllDescription", "Applies one choice to every conflict below.") }
+  public static var `syncConflictsTitle`: String { tr("syncConflictsTitle", "Sync conflicts") }
   public static var `syncCredentialsDescription`: String { tr("syncCredentialsDescription", "Credentials are stored only in this device’s Keychain.") }
   public static var `syncInterval`: String { tr("syncInterval", "Polling interval (seconds)") }
   public static var `syncJustNow`: String { tr("syncJustNow", "just now") }

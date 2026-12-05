@@ -868,4 +868,16 @@ export const messages = {
     'Credentials are stored only in this device’s Keychain.',
   ],
   syncSettingsSavedNow: ['同步設定已儲存', 'Sync settings saved'],
+  noBoards: ['尚無 Board', 'No Boards yet'],
+  deletedDaysLeft: ['還可復原 {1} 天', '{1} days left to restore'],
+  deletedLastDay: ['今天是最後一天可復原', 'Last day to restore'],
+  selectTasks: ['選取', 'Select'],
+  done: ['完成', 'Done'],
+  scheduleToday: ['排到今天', 'Move to today'],
+  statisticsByProject: ['各 Project 任務數', 'Tasks by Project'],
+  statisticsCompletedOnDay: ['{1}：完成 {2} 個', '{1}: {2} completed'],
+  statisticsProjectCounts: [
+    '{1}：未完成 {2} 個、已完成 {3} 個',
+    '{1}: {2} open, {3} completed',
+  ],
 } as const

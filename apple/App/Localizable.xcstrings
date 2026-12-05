@@ -1999,6 +1999,42 @@
         }
       }
     },
+    "deletedDaysLeft": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ days left to restore"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還可復原 %1$@ 天"
+          }
+        }
+      }
+    },
+    "deletedLastDay": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last day to restore"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天是最後一天可復原"
+          }
+        }
+      }
+    },
     "deletedTaskCompleted": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",
@@ -2157,6 +2193,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示的 Project"
+          }
+        }
+      }
+    },
+    "done": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
           }
         }
       }
@@ -3799,6 +3853,24 @@
         }
       }
     },
+    "noBoards": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Boards yet"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚無 Board"
+          }
+        }
+      }
+    },
     "noCompletedTasks": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",
@@ -5365,6 +5437,24 @@
         }
       }
     },
+    "scheduleToday": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to today"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排到今天"
+          }
+        }
+      }
+    },
     "search": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",
@@ -5523,6 +5613,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "選取任務：%1$@"
+          }
+        }
+      }
+    },
+    "selectTasks": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取"
           }
         }
       }
@@ -5815,6 +5923,42 @@
         }
       }
     },
+    "statisticsByProject": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks by Project"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各 Project 任務數"
+          }
+        }
+      }
+    },
+    "statisticsCompletedOnDay": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ completed"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：完成 %2$@ 個"
+          }
+        }
+      }
+    },
     "statisticsOpen": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",
@@ -5865,6 +6009,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "任務總覽"
+          }
+        }
+      }
+    },
+    "statisticsProjectCounts": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ open, %3$@ completed"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：未完成 %2$@ 個、已完成 %3$@ 個"
           }
         }
       }
@@ -5937,6 +6099,1158 @@
           "stringUnit": {
             "state": "translated",
             "value": "Access Client Secret"
+          }
+        }
+      }
+    },
+    "syncConflictAcceptDeletion": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete it here too"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在這台裝置也刪除"
+          }
+        }
+      }
+    },
+    "syncConflictActive": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not deleted"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未刪除"
+          }
+        }
+      }
+    },
+    "syncConflictBoardProjects": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ Projects"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 個 Project"
+          }
+        }
+      }
+    },
+    "syncConflictBoards": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boards"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boards"
+          }
+        }
+      }
+    },
+    "syncConflictChanged": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不同"
+          }
+        }
+      }
+    },
+    "syncConflictChoosePerField": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose per field"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "逐欄選擇"
+          }
+        }
+      }
+    },
+    "syncConflictCollectionsDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects and Boards share one version. Choose which whole set to keep."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects 和 Boards 共用一個版本，請選擇要保留哪一整組。"
+          }
+        }
+      }
+    },
+    "syncConflictCollectionsTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects and Boards"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects 和 Boards"
+          }
+        }
+      }
+    },
+    "syncConflictCompletedAt": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed (%1$@)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成（%1$@）"
+          }
+        }
+      }
+    },
+    "syncConflictDeleted": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已刪除"
+          }
+        }
+      }
+    },
+    "syncConflictDiffers": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Different"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不同"
+          }
+        }
+      }
+    },
+    "syncConflictEdited": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task was edited on both devices. Fields that differ: %1$@."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這項任務在兩台裝置上都有修改。不同的欄位：%1$@。"
+          }
+        }
+      }
+    },
+    "syncConflictField": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Field"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "欄位"
+          }
+        }
+      }
+    },
+    "syncConflictFieldCompleted": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completion"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成狀態"
+          }
+        }
+      }
+    },
+    "syncConflictFieldDate": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日期"
+          }
+        }
+      }
+    },
+    "syncConflictFieldLinks": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連結"
+          }
+        }
+      }
+    },
+    "syncConflictFieldNotes": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "備註"
+          }
+        }
+      }
+    },
+    "syncConflictFieldProject": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project"
+          }
+        }
+      }
+    },
+    "syncConflictFieldStatus": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "狀態"
+          }
+        }
+      }
+    },
+    "syncConflictFieldTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標題"
+          }
+        }
+      }
+    },
+    "syncConflictKeepDeleted": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep it deleted"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "維持刪除"
+          }
+        }
+      }
+    },
+    "syncConflictKeepMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep mine"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留我的版本"
+          }
+        }
+      }
+    },
+    "syncConflictKeepMyEdit": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my edit and restore"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留我的修改並還原"
+          }
+        }
+      }
+    },
+    "syncConflictKeepTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep theirs"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "採用另一台裝置的版本"
+          }
+        }
+      }
+    },
+    "syncConflictLocalDeleted": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You deleted this task on this device, but it was edited on another device."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在這台裝置刪除了這項任務，但另一台裝置修改了它。"
+          }
+        }
+      }
+    },
+    "syncConflictMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device (mine)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置（我的）"
+          }
+        }
+      }
+    },
+    "syncConflictMissing": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does not exist"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不存在"
+          }
+        }
+      }
+    },
+    "syncConflictNoDate": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無日期"
+          }
+        }
+      }
+    },
+    "syncConflictNoLinks": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No links"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無連結"
+          }
+        }
+      }
+    },
+    "syncConflictNoNotes": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No notes"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無備註"
+          }
+        }
+      }
+    },
+    "syncConflictNoProject": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unassigned"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未分類"
+          }
+        }
+      }
+    },
+    "syncConflictNone": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無"
+          }
+        }
+      }
+    },
+    "syncConflictOnlyHere": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only here"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅此處"
+          }
+        }
+      }
+    },
+    "syncConflictOpenTask": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成"
+          }
+        }
+      }
+    },
+    "syncConflictProjectNotSynced": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project not synced yet"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project 尚未同步"
+          }
+        }
+      }
+    },
+    "syncConflictProjects": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projects"
+          }
+        }
+      }
+    },
+    "syncConflictRemoteDeleted": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task was deleted on another device, but you edited it here."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台裝置刪除了這項任務，但你在這台裝置修改了它。"
+          }
+        }
+      }
+    },
+    "syncConflictRemoteMissing": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task no longer exists on the sync server."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步伺服器上已沒有這項任務。"
+          }
+        }
+      }
+    },
+    "syncConflictRemoveHere": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove it here"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從這台裝置移除"
+          }
+        }
+      }
+    },
+    "syncConflictResolved": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conflict resolved. Famo uploads the result on the next sync."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解決衝突，下次同步時會上傳。"
+          }
+        }
+      }
+    },
+    "syncConflictResolving": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolving…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "處理中…"
+          }
+        }
+      }
+    },
+    "syncConflictRestoreTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore their version"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還原另一台裝置的版本"
+          }
+        }
+      }
+    },
+    "syncConflictSaveMerge": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save merged version"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存合併結果"
+          }
+        }
+      }
+    },
+    "syncConflictStale": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conflict just changed. The latest versions are shown; choose again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個衝突剛剛有變動，已載入最新版本，請再選擇一次。"
+          }
+        }
+      }
+    },
+    "syncConflictTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other device (server)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台裝置（伺服器）"
+          }
+        }
+      }
+    },
+    "syncConflictUploadMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload mine again"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新上傳我的版本"
+          }
+        }
+      }
+    },
+    "syncConflictUseMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use mine for %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：使用我的版本"
+          }
+        }
+      }
+    },
+    "syncConflictUseTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use theirs for %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：使用另一台裝置的版本"
+          }
+        }
+      }
+    },
+    "syncConflictsAllResolved": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All conflicts resolved. Famo uploads the results on the next sync."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解決所有衝突，下次同步時會上傳。"
+          }
+        }
+      }
+    },
+    "syncConflictsConfirm": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認"
+          }
+        }
+      }
+    },
+    "syncConflictsConfirmMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep your version for all %1$@ conflicts?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要對全部 %1$@ 個衝突保留我的版本嗎？"
+          }
+        }
+      }
+    },
+    "syncConflictsConfirmTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the other device's version for all %1$@ conflicts?"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要對全部 %1$@ 個衝突採用另一台裝置的版本嗎？"
+          }
+        }
+      }
+    },
+    "syncConflictsCount": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync conflicts: %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步衝突：%1$@"
+          }
+        }
+      }
+    },
+    "syncConflictsDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These items changed on this device and on another device. Choose what to keep. Famo uploads your choice on the next sync."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些項目在這台裝置和另一台裝置上都有修改。選擇要保留的版本，下次同步時會上傳結果。"
+          }
+        }
+      }
+    },
+    "syncConflictsEmpty": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no sync conflicts to resolve."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有待處理的同步衝突。"
+          }
+        }
+      }
+    },
+    "syncConflictsKeepAllMine": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep all mine"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部保留我的版本"
+          }
+        }
+      }
+    },
+    "syncConflictsKeepAllTheirs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep all theirs"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部採用另一台裝置的版本"
+          }
+        }
+      }
+    },
+    "syncConflictsLoadFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load sync conflicts: %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取同步衝突：%1$@"
+          }
+        }
+      }
+    },
+    "syncConflictsLoading": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading sync conflicts…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在讀取同步衝突…"
+          }
+        }
+      }
+    },
+    "syncConflictsOpen": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review %1$@ sync conflicts"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 %1$@ 個同步衝突"
+          }
+        }
+      }
+    },
+    "syncConflictsPartial": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ conflicts changed before they could be resolved. Review them again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 個衝突在解決前有變動，請再檢查一次。"
+          }
+        }
+      }
+    },
+    "syncConflictsResolveAll": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolve all"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部解決"
+          }
+        }
+      }
+    },
+    "syncConflictsResolveAllDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies one choice to every conflict below."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對下列每個衝突套用同一個選擇。"
+          }
+        }
+      }
+    },
+    "syncConflictsTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync conflicts"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步衝突"
           }
         }
       }

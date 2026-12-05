@@ -166,6 +166,19 @@ extension FamoStore {
     /// local draft against the inspected remote version; keeping remote
     /// writes the remote snapshot (or removes a task the server never had).
     public func resolveSyncConflict(taskID: String, localVersion: Int, remoteVersion: Int, keepLocal: Bool) throws {
+        try resolveTaskConflict(taskID: taskID, localVersion: localVersion, remoteVersion: remoteVersion,
+                                resolution: keepLocal ? .keepLocal : .keepRemote)
+    }
+
+    /// The single resolution path, ported from Go's `ResolveTaskConflict`.
+    /// The versions must match the conflict the caller inspected.
+    ///
+    /// - Throws: `FamoError.notFound` when the task has no conflict,
+    ///   `FamoError.conflict` when the conflict changed since it was read, and
+    ///   `FamoError.invalid` for a merge of a deleted or missing version or an
+    ///   invalid merged task.
+    public func resolveTaskConflict(taskID: String, localVersion: Int, remoteVersion: Int,
+                                    resolution: TaskConflictResolution) throws {
         let nowDate = environment.now()
         try writer.write { db in
             guard let row = try Row.fetchOne(db, sql: """
@@ -173,35 +186,72 @@ extension FamoStore {
                     (SELECT document FROM tasks WHERE id=c.task_id),
                     (SELECT document FROM sync_outbox WHERE task_id=c.task_id ORDER BY number DESC LIMIT 1)) AS local,
                     c.remote FROM sync_conflicts c WHERE c.task_id=?
-                """, arguments: [taskID]) else { throw FamoError.sync("No sync conflict for this task") }
+                """, arguments: [taskID]) else { throw FamoError.notFound }
             let local: String = row["local"]
             let remote: String? = row["remote"]
             let localTask = try JSON.decode(FamoTask.self, from: local)
             let remoteTask = try remote.map { try JSON.decode(FamoTask.self, from: $0) }
             let inspectedRemote = remoteTask?.version ?? 0
             guard localTask.version == localVersion, inspectedRemote == remoteVersion else {
-                throw FamoError.sync("The sync conflict changed; read the sync status again")
+                throw FamoError.conflict
+            }
+            var outcome: ConflictMerge.Outcome
+            switch resolution {
+            case .keepLocal: outcome = .keepLocal
+            case .keepRemote: outcome = .keepRemote
+            case .merge(let fields):
+                outcome = try ConflictMerge.merge(local: localTask, remote: remoteTask, fields: fields,
+                                                  now: Timestamp(nowDate))
             }
             for table in ["sync_outbox", "sync_conflicts", "sync_deferred"] {
                 try db.execute(sql: "DELETE FROM \(table) WHERE task_id=?", arguments: [taskID])
             }
-            if keepLocal {
+            switch outcome {
+            case .keepLocal:
                 try db.execute(sql: """
                     INSERT INTO sync_outbox(operation_id,task_id,base_version,document) VALUES(?,?,?,?)
                     """, arguments: [environment.newID(), taskID, inspectedRemote, local])
-            } else if let remoteTask {
+            case .merged(let merged):
+                // Store the merge as a local edit, bumping the local optimistic
+                // version, then queue it against the inspected remote version.
                 try Self.suppressTriggers(db, true)
-                try Self.writeRemoteTask(db, remoteTask, now: nowDate)
+                try Self.writeRemoteTask(db, merged, now: nowDate)
                 try Self.suppressTriggers(db, false)
-            } else {
-                try db.execute(sql: "DELETE FROM task_order WHERE task_id=?", arguments: [taskID])
-                try db.execute(sql: "DELETE FROM tasks WHERE id=?", arguments: [taskID])
+                try db.execute(sql: """
+                    INSERT INTO sync_outbox(operation_id,task_id,base_version,document)
+                    SELECT ?,id,?,document FROM tasks WHERE id=?
+                    """, arguments: [environment.newID(), inspectedRemote, taskID])
+            case .keepRemote:
+                if let remoteTask {
+                    try Self.suppressTriggers(db, true)
+                    try Self.writeRemoteTask(db, remoteTask, now: nowDate)
+                    try Self.suppressTriggers(db, false)
+                } else {
+                    try db.execute(sql: "DELETE FROM task_order WHERE task_id=?", arguments: [taskID])
+                    try db.execute(sql: "DELETE FROM tasks WHERE id=?", arguments: [taskID])
+                }
             }
             try db.execute(sql: """
                 INSERT INTO sync_versions(task_id,version) VALUES(?,?)
                 ON CONFLICT(task_id) DO UPDATE SET version=excluded.version
                 """, arguments: [taskID, inspectedRemote])
         }
+    }
+
+    /// Keeps one side for every task conflict and the Project and Board
+    /// conflict, each resolved as if reviewed one at a time. Returns the
+    /// number of conflicts resolved.
+    @discardableResult
+    public func resolveAllSyncConflicts(keepLocal: Bool) throws -> Int {
+        let status = try syncStatus()
+        for conflict in status.conflicts {
+            try resolveSyncConflict(taskID: conflict.taskID, localVersion: conflict.local.version,
+                                    remoteVersion: conflict.remote?.version ?? 0, keepLocal: keepLocal)
+        }
+        guard let collection = status.collections?.conflict else { return status.conflicts.count }
+        try resolveCollectionConflict(localToken: collection.localToken, remoteVersion: collection.remote.version,
+                                      keepLocal: keepLocal)
+        return status.conflicts.count + 1
     }
 
     // MARK: Internals

@@ -42,6 +42,7 @@ jobs:
           path: apple/FamoKit/.build
           key: famokit-${{ runner.os }}-${{ hashFiles('apple/FamoKit/Package.resolved') }}
       - name: Run FamoKit tests, including the shared protocol cases
+        timeout-minutes: 15
         run: swift test --package-path apple/FamoKit
       - name: Check that iOS strings match the web messages
         run: node apple/scripts/generate-strings.mjs --check
@@ -75,12 +76,25 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           mkdir -p screenshots
-          for language in en zh-Hant; do
+          # Each screen opens from demo data with -FamoScreen (see LaunchScreen in RootView.swift).
+          capture() {
             xcrun simctl launch --terminate-running-process "$device" "$bundle_id" \
-              -FamoDemoData -AppleLanguages "($language)"
-            sleep 6
-            xcrun simctl io "$device" screenshot "screenshots/today-$language.png"
+              -FamoDemoData -FamoScreen "$1" -AppleLanguages "($2)"
+            sleep 5
+            xcrun simctl io "$device" screenshot "screenshots/$3.png"
+          }
+          screens="today select boards board projects reorder search settings deleted statistics conflicts conflict"
+          for language in en zh-Hant; do
+            for screen in $screens; do
+              capture "$screen" "$language" "$screen-$language"
+            done
           done
+          # Dynamic Type at the largest accessibility size.
+          xcrun simctl ui "$device" content_size accessibility-extra-extra-extra-large
+          for screen in today conflict statistics; do
+            capture "$screen" en "$screen-en-largest-text"
+          done
+          xcrun simctl ui "$device" content_size large
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

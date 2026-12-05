@@ -12,8 +12,10 @@ extension Color {
 
 struct ProjectDot: View {
     var color: String
+    /// Grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 8
     var body: some View {
-        Circle().fill(Color(hex: color)).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(Color(hex: color)).frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -28,39 +30,66 @@ struct TaskRow: View {
     let project: Project?
     let today: String
     var onToggle: () -> Void
+    #if os(iOS)
+    @Environment(\.editMode) private var editMode
+    /// While selecting, the list shows its own selection circles.
+    private var showsToggle: Bool { editMode?.wrappedValue.isEditing != true }
+    #else
+    private let showsToggle = true
+    #endif
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Button(action: onToggle) {
-                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .imageScale(.large)
-                    .foregroundStyle(task.isCompleted ? Color.accentColor : Color.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(task.isCompleted ? L10n.reopenNamedTask(task.title) : L10n.completeNamedTask(task.title))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
-                    .strikethrough(task.isCompleted)
-                    .foregroundStyle(task.isCompleted ? .secondary : .primary)
-                if project != nil || (!task.scheduledDate.isEmpty && task.scheduledDate != today) {
-                    HStack(spacing: 6) {
-                        if let project {
-                            ProjectDot(color: project.color)
-                            Text(project.name)
-                        }
-                        if !task.scheduledDate.isEmpty && task.scheduledDate != today {
-                            Text(displayDate(task.scheduledDate))
-                                .foregroundStyle(!task.isCompleted && task.scheduledDate < today ? Color.red : Color.secondary)
-                        }
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-            }
+            if showsToggle { toggle }
+            info
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+    }
+
+    private var toggle: some View {
+        Button(action: onToggle) {
+            Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                .imageScale(.large)
+                .foregroundStyle(task.isCompleted ? Color.accentColor : Color.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(task.isCompleted ? L10n.reopenNamedTask(task.title) : L10n.completeNamedTask(task.title))
+    }
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(task.title)
+                .accessibilityLabel(accessibilityDescription)
+                .strikethrough(task.isCompleted)
+                .foregroundStyle(task.isCompleted ? .secondary : .primary)
+            if project != nil || (!task.scheduledDate.isEmpty && task.scheduledDate != today) {
+                HStack(spacing: 6) {
+                    if let project {
+                        ProjectDot(color: project.color)
+                        Text(project.name)
+                    }
+                    if !task.scheduledDate.isEmpty && task.scheduledDate != today {
+                        Text(displayDate(task.scheduledDate))
+                            .foregroundStyle(!task.isCompleted && task.scheduledDate < today ? Color.red : Color.secondary)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// One VoiceOver phrase: title, completion, Project, and date.
+    private var accessibilityDescription: String {
+        var parts = [task.title]
+        if task.isCompleted { parts.append(L10n.completed) }
+        if let project { parts.append(project.name) }
+        if !task.scheduledDate.isEmpty && task.scheduledDate != today {
+            parts.append(L10n.taskDateValue(displayDate(task.scheduledDate)))
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
