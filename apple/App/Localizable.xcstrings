@@ -9217,6 +9217,150 @@
         }
       }
     },
+    "updates": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        }
+      }
+    },
+    "updatesAutomaticChecks": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically check for updates"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動檢查更新"
+          }
+        }
+      }
+    },
+    "updatesCheckFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not check for updates."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法檢查更新。"
+          }
+        }
+      }
+    },
+    "updatesCheckNow": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates Now"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即檢查更新"
+          }
+        }
+      }
+    },
+    "updatesCurrentVersion": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current version: %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前版本：%1$@"
+          }
+        }
+      }
+    },
+    "updatesLoadFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the update settings."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取更新設定。"
+          }
+        }
+      }
+    },
+    "updatesSaveFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not change the update settings."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法變更更新設定。"
+          }
+        }
+      }
+    },
+    "updatesUnavailable": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic updates are not configured for this build."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本未設定自動更新。"
+          }
+        }
+      }
+    },
     "viewMoreLinks": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",
