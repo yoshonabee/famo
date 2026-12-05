@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"famo/internal/agent"
+	"famo/internal/diagnostics"
 	"famo/internal/server"
 	"famo/internal/syncclient"
 	"famo/internal/tasks"
@@ -35,6 +36,9 @@ type Config struct {
 	onSyncTasksChanged   func()
 	onSyncStatusChanged  func()
 	UseAPIPreference     bool // Used for the default desktop launch, without an explicit -addr.
+	// Diagnostics lets the caller start crash capture before the backend exists.
+	// Start takes ownership; when nil it opens one beside the database.
+	Diagnostics *diagnostics.Manager
 }
 
 func DefaultDatabasePath() (string, error) {
@@ -56,6 +60,7 @@ type Backend struct {
 	syncActivity        *syncclient.Activity
 	syncPhase           atomic.Pointer[syncRuntime]
 	onSyncStatusChanged func()
+	diagnostics         *diagnostics.Manager
 
 	mu       sync.Mutex
 	api      *runningAPI
@@ -97,6 +102,12 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 		}
 	}()
 	var err error
+	diag := cfg.Diagnostics
+	if diag == nil {
+		if diag, err = diagnostics.Open(diagnostics.DirFor(cfg.DBPath)); err != nil {
+			return nil, err
+		}
+	}
 	if !cfg.UseAPIPreference && cfg.APIAddr != "" {
 		listener, err = listenAPI(cfg.APIAddr)
 		if err != nil {
@@ -113,10 +124,10 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 	b := &Backend{
 		store: store, syncActivity: syncclient.NewActivity(5 * time.Minute),
 		apiAddr: cfg.APIAddr, apiInfoPath: cfg.APIInfoPath,
-		onSyncStatusChanged: cfg.onSyncStatusChanged,
+		onSyncStatusChanged: cfg.onSyncStatusChanged, diagnostics: diag,
 	}
-	b.handler = b.observeSyncWrites(server.NewEmbedded(store, assets))
-	b.external = b.observeSyncWrites(server.NewDesktopAPI(store, assets))
+	b.handler = b.observeSyncWrites(server.NewEmbedded(store, assets, server.WithDiagnostics(diag)))
+	b.external = b.observeSyncWrites(server.NewDesktopAPI(store, assets, server.WithDiagnostics(diag)))
 	if b.apiAddr == "" {
 		b.apiAddr = DefaultAPIAddr
 	}
@@ -152,6 +163,8 @@ func Start(cfg Config, assets fs.FS) (*Backend, error) {
 		}
 		log.Printf("Sync: %v", err)
 	}
+	diag.Track(diagnostics.AppLaunched)
+	diag.Start()
 	return b, nil
 }
 
@@ -187,6 +200,7 @@ func (b *Backend) startSync(cfg Config) error {
 	b.setSyncPhase(syncclient.StatusPending)
 	go func() {
 		defer close(done)
+		defer diagnostics.Recover(b.diagnostics, true)
 		runner.RunWhileActive(ctx, b.syncActivity, func(err error) { log.Printf("Sync: %v", err) }, b.setSyncPhase)
 	}()
 	b.stopSync = func() {
@@ -312,6 +326,7 @@ func (b *Backend) startAPI(listener net.Listener) error {
 	}
 	b.api = api
 	go func() {
+		defer diagnostics.Recover(b.diagnostics, true)
 		if err := api.server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("Agent API：%v", err)
 		}
@@ -387,6 +402,7 @@ func (b *Backend) Close() error {
 			b.stopSync()
 		}
 		b.closeErr = errors.Join(b.stopAPI(), b.store.Close())
+		b.diagnostics.Close()
 	}
 	return b.closeErr
 }

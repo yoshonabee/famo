@@ -10,6 +10,7 @@ import (
 	"os"
 
 	"famo/internal/desktop"
+	"famo/internal/diagnostics"
 	"famo/internal/syncclient"
 )
 
@@ -39,7 +40,13 @@ func main() {
 			usePreference = false
 		}
 	})
-	if err := desktop.Run(desktop.Config{DBPath: *db, APIAddr: *addr, APIInfoPath: *apiInfo, UseAPIPreference: usePreference, SyncConfigPath: *syncPath, UseDefaultSyncConfig: true}); err != nil {
+	diag, err := diagnostics.Open(diagnostics.DirFor(*db))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Record a fatal panic in the local log, then let it crash as before.
+	defer diagnostics.Recover(diag, true)
+	if err := desktop.Run(desktop.Config{Diagnostics: diag, DBPath: *db, APIAddr: *addr, APIInfoPath: *apiInfo, UseAPIPreference: usePreference, SyncConfigPath: *syncPath, UseDefaultSyncConfig: true}); err != nil {
 		log.Fatal(err)
 	}
 }

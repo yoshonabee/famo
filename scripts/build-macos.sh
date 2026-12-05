@@ -23,9 +23,14 @@ export CGO_LDFLAGS="${CGO_LDFLAGS:-} -mmacosx-version-min=13.3"
 if [ -L /usr/local/include/stdlib.h ]; then
   export CGO_CPPFLAGS="${CGO_CPPFLAGS:-} -isystem /usr/local/include"
 fi
+# Optional diagnostics sinks come from the environment; see
+# scripts/diagnostics-ldflags.sh. The version defaults to Info.plist's.
+FAMO_VERSION=${FAMO_VERSION:-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/macos/Info.plist)}
+export FAMO_VERSION
+diag_flags=$(sh scripts/diagnostics-ldflags.sh)
 tags="production${EXTRA_TAGS:+,$EXTRA_TAGS}"
 build_binary() {
-  GOARCH="$1" go build -tags "$tags" -trimpath -ldflags='-s -w' -o "$2" ./cmd/famo-desktop
+  GOARCH="$1" go build -tags "$tags" -trimpath -ldflags="-s -w$diag_flags" -o "$2" ./cmd/famo-desktop
 }
 build_agent() {
   CGO_ENABLED=0 GOARCH="$1" go build -trimpath -ldflags='-s -w' -o "$2" ./cmd/famo-agent

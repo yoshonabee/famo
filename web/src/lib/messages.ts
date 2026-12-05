@@ -380,6 +380,50 @@ export const messages = {
     '儲存設定後，按 ⌘Q 完全退出再重開 Famo。首次同步會上傳這份資料庫的任務、Project 和 Board。新增一筆測試任務，確認能在手機的同步網頁看到。',
     'Save the settings, then press ⌘Q to quit and reopen Famo. The first sync uploads tasks, Projects, and Boards from this database. Create a test task and check that it appears on the mobile site.',
   ],
+  diagnostics: ['診斷與隱私', 'Diagnostics and privacy'],
+  diagnosticsLocalLog: [
+    '發生錯誤時，Famo 一律只在這台電腦的 {1} 留下一份簡短紀錄，並已將家目錄路徑以 ~ 取代。',
+    'When Famo hits an error it always keeps a short local record in {1}, with your home directory replaced by ~.',
+  ],
+  diagnosticsUnconfigured: [
+    '這個版本沒有設定遠端服務，不會傳送任何診斷資料。',
+    'This build has no remote service configured, so no diagnostic data is ever sent.',
+  ],
+  diagnosticsCrashReports: ['傳送匿名當機報告', 'Send anonymous crash reports'],
+  diagnosticsCrashDescription: [
+    '只包含錯誤類型、已去識別的堆疊追蹤、Famo 版本和作業系統版本。不含任務、Project、Board、連結或電子郵件。',
+    'Only the error type, a scrubbed stack trace, the Famo version, and the OS version. Never tasks, Projects, Boards, links, or e-mail.',
+  ],
+  diagnosticsUsageStatistics: [
+    '分享匿名使用統計',
+    'Share anonymous usage statistics',
+  ],
+  diagnosticsUsageDescription: [
+    '只包含固定幾種事件（例如啟動、新增任務）的粗略次數區間、隨機安裝 ID、Famo 版本和作業系統版本。',
+    'Only rough count ranges for a fixed set of events (such as launches and tasks created), a random install ID, the Famo version, and the OS version.',
+  ],
+  diagnosticsInstallId: ['安裝 ID：{1}', 'Install ID: {1}'],
+  diagnosticsResetInstallId: ['重設安裝 ID', 'Reset install ID'],
+  diagnosticsDocs: [
+    '實際傳送的內容列在 Famo 儲存庫的 docs/privacy-diagnostics.md。兩個選項預設都是關閉，隨時可以關閉。',
+    'Exactly what is sent is listed in docs/privacy-diagnostics.md in the Famo repository. Both options are off by default and you can turn them off at any time.',
+  ],
+  diagnosticsLoadFailed: [
+    '無法讀取診斷設定。',
+    'Could not load the diagnostics settings.',
+  ],
+  diagnosticsSaveFailed: [
+    '無法儲存診斷設定，請再試一次。',
+    'Could not save the diagnostics settings. Try again.',
+  ],
+  diagnosticsNotice: ['診斷通知', 'Diagnostics notice'],
+  diagnosticsNoticeTitle: ['協助改善 Famo', 'Help improve Famo'],
+  diagnosticsNoticeBody: [
+    '你可以選擇傳送匿名當機報告和使用統計。兩者都預設關閉，在你到設定開啟之前不會傳送任何資料。',
+    'You can choose to send anonymous crash reports and usage statistics. Both are off, and nothing is sent until you turn them on in Settings.',
+  ],
+  diagnosticsNoticeOpen: ['開啟設定', 'Open settings'],
+  diagnosticsNoticeDismiss: ['暫時不要', 'Not now'],
   localData: ['本機資料', 'Local data'],
   mainNavigation: ['主要導覽', 'Main navigation'],
   mobileBoards: ['Boards', 'Boards'],

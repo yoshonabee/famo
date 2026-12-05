@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"famo/internal/diagnostics"
 	"famo/internal/server"
 	"famo/internal/syncclient"
 	"famo/internal/tasks"
@@ -40,6 +41,13 @@ func main() {
 	if err := os.MkdirAll(filepath.Dir(*data), 0700); err != nil {
 		log.Fatal(err)
 	}
+	diag, err := diagnostics.Open(diagnostics.DirFor(*data))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Record a fatal panic in the local log, then let it crash as before.
+	defer diagnostics.Recover(diag, true)
+	defer diag.Close()
 	store, err := tasks.Open(*data)
 	if err != nil {
 		log.Fatal(err)
@@ -58,6 +66,7 @@ func main() {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
+			defer diagnostics.Recover(diag, true)
 			runner.Run(syncCtx, func(err error) { log.Printf("Sync: %v", err) })
 		}()
 		defer func() {
@@ -65,8 +74,11 @@ func main() {
 			<-done
 		}()
 	}
-	srv := &http.Server{Addr: *addr, Handler: server.New(store, web.Assets()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	srv := &http.Server{Addr: *addr, Handler: server.New(store, web.Assets(), server.WithDiagnostics(diag)), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	diag.Track(diagnostics.AppLaunched)
+	diag.Start()
 	go func() {
+		defer diagnostics.Recover(diag, true)
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()

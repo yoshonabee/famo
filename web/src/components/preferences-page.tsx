@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AgentPreferences } from '@/components/agent-preferences'
 import { AppearancePreferences } from '@/components/appearance-preferences'
 import { DataCleanupPreferences } from '@/components/data-cleanup-preferences'
+import { DiagnosticsPreferences } from '@/components/diagnostics-preferences'
 import { LoginItemPreferences } from '@/components/login-item-preferences'
 import { SyncPreferences } from '@/components/sync-preferences'
 import { Button } from '@/components/ui/button'
@@ -101,6 +102,9 @@ export function PreferencesPage({
             </div>
           </section>
           {isDesktop() && <SyncPreferences />}
+          {!isCloudWeb && open && activeSection === 'general' && (
+            <DiagnosticsPreferences />
+          )}
           {!isCloudWeb && (
             <section aria-labelledby="preferences-local-data-heading">
               <h3 id="preferences-local-data-heading">{t('localData')}</h3>

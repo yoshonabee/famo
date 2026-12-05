@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"famo/internal/diagnostics"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -107,6 +109,7 @@ func setupMenuBar(app *application.App, backend *Backend, menuBar *MenuBar, lang
 	app.OnShutdown(cancel)
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go func() {
+			defer diagnostics.Recover(backend.diagnostics, true)
 			ticker := time.NewTicker(2 * time.Second)
 			defer ticker.Stop()
 			for {

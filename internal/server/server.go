@@ -12,29 +12,49 @@ import (
 	"strings"
 
 	"famo/internal/agent"
+	"famo/internal/diagnostics"
 	"famo/internal/tasks"
 	"github.com/go-chi/chi/v5"
 )
 
-func New(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, true)
+// Option customizes a handler.
+type Option func(*options)
+
+type options struct{ diagnostics *diagnostics.Manager }
+
+// WithDiagnostics enables the diagnostics routes, forwards recovered request
+// panics to the manager, and counts allowlisted usage events.
+func WithDiagnostics(m *diagnostics.Manager) Option {
+	return func(o *options) { o.diagnostics = m }
 }
 
-func NewDesktopAPI(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, localOnly, false)
+func New(store *tasks.Store, assets fs.FS, opts ...Option) http.Handler {
+	return newHandler(store, assets, localOnly, true, opts...)
+}
+
+func NewDesktopAPI(store *tasks.Store, assets fs.FS, opts ...Option) http.Handler {
+	return newHandler(store, assets, localOnly, false, opts...)
 }
 
 // NewEmbedded serves the same API inside Wails' in-process asset server.
 // It must never be exposed on a network listener; network clients use New.
-func NewEmbedded(store *tasks.Store, assets fs.FS) http.Handler {
-	return newHandler(store, assets, requireJSON, true)
+func NewEmbedded(store *tasks.Store, assets fs.FS, opts ...Option) http.Handler {
+	return newHandler(store, assets, requireJSON, true, opts...)
 }
 
-func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http.Handler, settingsEditable bool) http.Handler {
+func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http.Handler, settingsEditable bool, opts ...Option) http.Handler {
+	var cfg options
+	for _, opt := range opts {
+		opt(&cfg)
+	}
 	r := chi.NewRouter()
-	r.Use(recoverer)
+	r.Use(recoverer(cfg.diagnostics))
 	r.Use(access)
+	r.Use(usageEvents(cfg.diagnostics))
 	api := func(r chi.Router) {
+		if settingsEditable && cfg.diagnostics != nil {
+			diagnosticsRoutes(r, cfg.diagnostics)
+		}
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) { write(w, 200, map[string]string{"status": "ok"}) })
 		r.Get("/agent/workspace", func(w http.ResponseWriter, r *http.Request) {
 			workspace, err := store.Workspace(r.Context())
@@ -216,16 +236,19 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 	})
 	return r
 }
-func recoverer(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
-			if err := recover(); err != nil {
-				log.Printf("request panic: %v", err)
-				write(w, 500, map[string]string{"error": "伺服器發生錯誤，請重試"})
-			}
-		}()
-		next.ServeHTTP(w, r)
-	})
+func recoverer(diag *diagnostics.Manager) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if err := recover(); err != nil {
+					log.Printf("request panic: %v", err)
+					diagnostics.CapturePanic(diag, err)
+					write(w, 500, map[string]string{"error": "伺服器發生錯誤，請重試"})
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 func localOnly(next http.Handler) http.Handler {
 	next = requireJSON(next)
