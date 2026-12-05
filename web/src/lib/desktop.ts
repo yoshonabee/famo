@@ -185,12 +185,34 @@ export async function agentTool<T>(
   )) as T
 }
 
+type DriveBackupMethod =
+  'Connected' | 'Connect' | 'Disconnect' | 'Backup' | 'List' | 'Restore'
+
+declare global {
+  interface Window {
+    // Lets browser tests stand in for the native Google Drive service.
+    __famoDriveBackupBridge?: (
+      method: DriveBackupMethod,
+      args: unknown[],
+    ) => Promise<unknown>
+  }
+}
+
+export const hasDriveBackup = () =>
+  isDesktop() || window.__famoDriveBackupBridge !== undefined
+
 export async function driveBackupCall<T>(
-  method: 'Connected' | 'Connect' | 'Disconnect' | 'Backup',
+  method: DriveBackupMethod,
   signal?: AbortSignal,
+  ...args: unknown[]
 ): Promise<T> {
+  if (window.__famoDriveBackupBridge && !isDesktop())
+    return (await window.__famoDriveBackupBridge(method, args)) as T
   const { Call } = await import('@wailsio/runtime')
-  const result = Call.ByName(`famo/internal/desktop.DriveBackup.${method}`)
+  const result = Call.ByName(
+    `famo/internal/desktop.DriveBackup.${method}`,
+    ...args,
+  )
   return (await (signal ? result.cancelOn(signal) : result)) as T
 }
 

@@ -65,8 +65,8 @@ func Run(cfg Config) error {
 		return err
 	}
 	agentTools.backend = backend
-	syncSettings.store = backend.store
 	syncSettings.backend = backend
+	driveBackup.backend = backend
 	defer backend.Close()
 	menu := app.NewMenu()
 	appMenu := menu.AddSubmenu("Famo")

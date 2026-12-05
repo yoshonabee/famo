@@ -8,7 +8,7 @@ import { LoginItemPreferences } from '@/components/login-item-preferences'
 import { SyncPreferences } from '@/components/sync-preferences'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { isDesktop } from '@/lib/desktop'
+import { hasDriveBackup, isDesktop } from '@/lib/desktop'
 import { isCloudWeb } from '@/lib/environment'
 import { type ThemeController } from '@/lib/theme'
 import { languages, useLanguage, type LanguagePreference } from '@/lib/i18n'
@@ -102,7 +102,7 @@ export function PreferencesPage({
             </div>
           </section>
           {isDesktop() && <SyncPreferences />}
-          {isDesktop() && (
+          {hasDriveBackup() && (
             <DriveBackupPreferences
               active={open && activeSection === 'general'}
             />

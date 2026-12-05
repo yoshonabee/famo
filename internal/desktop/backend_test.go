@@ -178,7 +178,7 @@ func TestInvalidDefaultSyncConfigKeepsLocalDesktopAvailable(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("local desktop returned %d", w.Code)
 	}
-	status, err := backend.store.SyncStatus(t.Context())
+	status, err := backend.store.Load().SyncStatus(t.Context())
 	if err != nil || status.URL != "" {
 		t.Fatalf("invalid config tied the database to sync: %+v, %v", status, err)
 	}
