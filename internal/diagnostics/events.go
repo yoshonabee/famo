@@ -9,10 +9,11 @@ const (
 	TaskCreated    Event = "task_created"
 	ProjectCreated Event = "project_created"
 	BoardCreated   Event = "board_created"
+	AgentWrite     Event = "agent_write"
 )
 
 // Events is the fixed allowlist of usage events.
-var Events = []Event{AppLaunched, TaskCreated, ProjectCreated, BoardCreated}
+var Events = []Event{AppLaunched, TaskCreated, ProjectCreated, BoardCreated, AgentWrite}
 
 func allowed(e Event) bool {
 	for _, known := range Events {

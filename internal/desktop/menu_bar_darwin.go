@@ -26,6 +26,7 @@ type MenuBar struct {
 }
 
 func (m *MenuBar) SelectBoard(id string) {
+	defer recoverBound(nil)
 	if m.boardID.Swap(id) != id {
 		m.refreshProgress()
 	}

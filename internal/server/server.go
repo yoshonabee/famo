@@ -50,7 +50,7 @@ func newHandler(store *tasks.Store, assets fs.FS, access func(http.Handler) http
 	r := chi.NewRouter()
 	r.Use(recoverer(cfg.diagnostics))
 	r.Use(access)
-	r.Use(usageEvents(cfg.diagnostics))
+	r.Use(usageEvents(cfg.diagnostics, !settingsEditable))
 	api := func(r chi.Router) {
 		if settingsEditable && cfg.diagnostics != nil {
 			diagnosticsRoutes(r, cfg.diagnostics)

@@ -107,16 +107,21 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.ResponseWriter.WriteHeader(code)
 }
 
-// usageEvents counts successful creations. It sees only the method, path, and
-// status code; request and response bodies are never read.
-func usageEvents(diag *diagnostics.Manager) func(http.Handler) http.Handler {
+// usageEvents counts successful creations on the app API and successful write
+// requests on the Agent API. It sees only the method, path, and status code;
+// request and response bodies are never read.
+func usageEvents(diag *diagnostics.Manager, agentAPI bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		if diag == nil {
 			return next
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var event diagnostics.Event
-			if r.Method == http.MethodPost {
+			if agentAPI {
+				if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+					event = diagnostics.AgentWrite
+				}
+			} else if r.Method == http.MethodPost {
 				switch strings.TrimPrefix(r.URL.Path, "/api") {
 				case "/tasks":
 					event = diagnostics.TaskCreated
@@ -132,7 +137,7 @@ func usageEvents(diag *diagnostics.Manager) func(http.Handler) http.Handler {
 			}
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
-			if rec.status == http.StatusCreated {
+			if rec.status >= 200 && rec.status < 300 && (agentAPI || rec.status == http.StatusCreated) {
 				diag.Track(event)
 			}
 		})

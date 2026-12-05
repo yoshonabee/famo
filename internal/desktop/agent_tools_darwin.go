@@ -35,7 +35,8 @@ func (*AgentTools) bundledCLI() (string, error) {
 	return filepath.Join(filepath.Dir(executable), agent.CLIName), nil
 }
 
-func (a *AgentTools) Status() (AgentToolsState, error) {
+func (a *AgentTools) Status() (_ AgentToolsState, boundErr error) {
+	defer recoverBound(&boundErr)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	paths, err := agent.UserCLIPaths()
@@ -67,11 +68,13 @@ func (a *AgentTools) Status() (AgentToolsState, error) {
 	return state, nil
 }
 
-func (a *AgentTools) SetAPIEnabled(enabled bool) error {
+func (a *AgentTools) SetAPIEnabled(enabled bool) (boundErr error) {
+	defer recoverBound(&boundErr)
 	return a.backend.SetAPIEnabled(enabled)
 }
 
-func (a *AgentTools) InstallCLI() error {
+func (a *AgentTools) InstallCLI() (boundErr error) {
+	defer recoverBound(&boundErr)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	paths, err := agent.UserCLIPaths()
@@ -85,7 +88,8 @@ func (a *AgentTools) InstallCLI() error {
 	return paths.Install(bundled)
 }
 
-func (a *AgentTools) RemoveCLI() error {
+func (a *AgentTools) RemoveCLI() (boundErr error) {
+	defer recoverBound(&boundErr)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	paths, err := agent.UserCLIPaths()
@@ -95,7 +99,8 @@ func (a *AgentTools) RemoveCLI() error {
 	return paths.Remove()
 }
 
-func (a *AgentTools) ChooseWorkspace() (string, error) {
+func (a *AgentTools) ChooseWorkspace() (_ string, boundErr error) {
+	defer recoverBound(&boundErr)
 	app := application.Get()
 	dialog := app.Dialog.OpenFile().
 		SetTitle(a.language.text("選擇工作區資料夾", "Choose Workspace Folder")).

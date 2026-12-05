@@ -26,7 +26,8 @@ type SyncSettingsState struct {
 	DefaultIntervalSeconds int                `json:"default_interval_seconds"`
 }
 
-func (s *SyncSettings) RuntimeStatus(ctx context.Context) (syncclient.Status, error) {
+func (s *SyncSettings) RuntimeStatus(ctx context.Context) (_ syncclient.Status, boundErr error) {
+	defer recoverBound(&boundErr)
 	details, err := s.RuntimeDetails(ctx)
 	return details.Status, err
 }
@@ -37,15 +38,18 @@ type SyncRuntimeDetails struct {
 	UnsyncedCount    int               `json:"unsynced_count"`
 }
 
-func (s *SyncSettings) RuntimeDetails(ctx context.Context) (SyncRuntimeDetails, error) {
+func (s *SyncSettings) RuntimeDetails(ctx context.Context) (_ SyncRuntimeDetails, boundErr error) {
+	defer recoverBound(&boundErr)
 	return s.backend.syncDetails(ctx)
 }
 
 func (s *SyncSettings) RequestSync() {
+	defer recoverBound(nil)
 	s.backend.syncActivity.RequestSync()
 }
 
-func (s *SyncSettings) Status() (SyncSettingsState, error) {
+func (s *SyncSettings) Status() (_ SyncSettingsState, boundErr error) {
+	defer recoverBound(&boundErr)
 	state := SyncSettingsState{Path: s.path, DefaultIntervalSeconds: syncclient.DefaultIntervalSeconds}
 	config, err := syncclient.ReadConfig(s.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -63,7 +67,8 @@ func (s *SyncSettings) Status() (SyncSettingsState, error) {
 	return state, nil
 }
 
-func (s *SyncSettings) Save(ctx context.Context, config syncclient.Config) error {
+func (s *SyncSettings) Save(ctx context.Context, config syncclient.Config) (boundErr error) {
+	defer recoverBound(&boundErr)
 	origin, err := config.Origin()
 	if err != nil {
 		return err

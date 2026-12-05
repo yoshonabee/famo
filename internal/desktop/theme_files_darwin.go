@@ -15,7 +15,8 @@ import (
 // a destination path and the Agent HTTP API does not expose file operations.
 type ThemeFiles struct{ language *DisplayLanguage }
 
-func (f *ThemeFiles) Export(contents, filename string) (bool, error) {
+func (f *ThemeFiles) Export(contents, filename string) (_ bool, boundErr error) {
+	defer recoverBound(&boundErr)
 	if len(contents) > 1<<20 || !json.Valid([]byte(contents)) {
 		return false, fmt.Errorf("%s", f.language.text("無效的主題檔案", "Invalid theme file"))
 	}

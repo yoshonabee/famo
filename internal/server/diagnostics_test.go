@@ -146,3 +146,24 @@ func TestEnablingUnavailableCategoryIsRejected(t *testing.T) {
 		t.Fatalf("got %d, crash reporting %v", res.Code, diag.Status().CrashReporting)
 	}
 }
+
+func TestAgentWritesAreCountedOnAgentAPIOnly(t *testing.T) {
+	stats := &recordingStats{}
+	store, _ := tasks.Open(filepath.Join(t.TempDir(), "test.db"))
+	defer store.Close()
+	diag, _ := diagnostics.New(diagnostics.Options{Dir: t.TempDir(), StatsSink: stats})
+	if err := diag.SetUsageStatistics(true); err != nil {
+		t.Fatal(err)
+	}
+	agent := NewDesktopAPI(store, fstest.MapFS{}, WithDiagnostics(diag))
+	callJSON(agent, "GET", "/tasks", "")
+	callJSON(agent, "POST", "/tasks", `{"title":"Secret agent task"}`)
+	callJSON(agent, "POST", "/tasks", `{"title":"x","bogus":1}`) // rejected: not counted
+	diag.Flush(context.Background())
+	if len(stats.payloads) != 1 {
+		t.Fatalf("payloads %d", len(stats.payloads))
+	}
+	if ev := stats.payloads[0].Events; ev["agent_write"] != "1" || len(ev) != 1 {
+		t.Fatalf("events %v", ev)
+	}
+}

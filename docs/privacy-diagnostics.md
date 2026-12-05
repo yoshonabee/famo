@@ -75,6 +75,7 @@ The complete list of events:
 | `task_created` | a task is created |
 | `project_created` | a Project is created |
 | `board_created` | a Board is created |
+| `agent_write` | a write request (any method other than GET, HEAD or OPTIONS) to the local Agent API succeeds |
 
 Counts are reduced to ranges before they are sent: `1`, `2-5`, `6-20`, `21-100`
 or `>100`. The upload is one JSON object:
@@ -92,6 +93,8 @@ or `>100`. The upload is one JSON object:
 
 The events are counted from the HTTP method, path and status code of the
 request only. Titles, notes, names and other content are never read.
+`agent_write` only shows how many installs use an agent at all; it does not
+record which agent, which command, or what was written.
 
 ### Install ID
 
@@ -122,7 +125,7 @@ repository. Set these environment variables when running `make build` or
 | --- | --- |
 | `FAMO_CRASH_DSN` | Sentry-compatible DSN (`https://<key>@<host>/<project>`) for crash reports |
 | `FAMO_STATS_ENDPOINT` | HTTPS URL that accepts the JSON object above with `POST` |
-| `FAMO_VERSION` | Version string attached to reports (the desktop build defaults to the one in `Info.plist`) |
+| `FAMO_VERSION` | Version string attached to reports. `make build` defaults to `git describe --tags --always --dirty`; the desktop build defaults to the one in `Info.plist` |
 
 They become `-ldflags -X` settings of `famo/internal/diagnostics`
 (`CrashDSN`, `StatsEndpoint`, `Version`); see `scripts/diagnostics-ldflags.sh`.
