@@ -1,5 +1,34 @@
 // The first entry is Traditional Chinese, the second is English.
 export const messages = {
+  driveBackup: ['Google Drive 備份', 'Google Drive backup'],
+  driveBackupAuthorizing: [
+    '選擇檔案後，請在瀏覽器完成 Google 授權。',
+    'After choosing the file, finish Google authorization in your browser.',
+  ],
+  driveBackupChooseClient: [
+    '選擇 OAuth 用戶端 JSON',
+    'Choose OAuth client JSON',
+  ],
+  driveBackupDescription: [
+    '將包含任務與本機資料庫設定的快照存到「我的雲端硬碟」。',
+    'Save a snapshot of your tasks and local database settings to My Drive.',
+  ],
+  driveBackupDisconnect: ['移除本機授權', 'Remove local authorization'],
+  driveBackupDone: ['已備份至 Google Drive。', 'Backed up to Google Drive.'],
+  driveBackupNow: ['立即備份', 'Back up now'],
+  driveBackupReauthorize: ['重新授權', 'Reauthorize'],
+  driveBackupSetup: [
+    '首次使用請在 Google Cloud 啟用 Drive API，並下載「桌面應用程式」OAuth 用戶端 JSON。',
+    'To get started, enable the Drive API in Google Cloud and download a Desktop app OAuth client JSON.',
+  ],
+  driveBackupSetupLink: [
+    '查看 Google 設定說明',
+    'View Google setup instructions',
+  ],
+  driveBackupUploading: [
+    '正在建立並上傳 SQLite 備份…',
+    'Creating and uploading the SQLite backup…',
+  ],
   statistics: ['統計', 'Statistics'],
   statisticsAllProjects: ['所有任務', 'All tasks'],
   statisticsOverview: ['任務總覽', 'Task overview'],
