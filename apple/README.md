@@ -1,6 +1,14 @@
 # Famo iOS App
 
-原生 SwiftUI App，資料存在裝置上的 SQLite（GRDB），離線時可照常新增和完成任務，連上同步 Worker 後在背景送出待送佇列並拉取遠端異動。目前是開發中的基礎版本：今日清單（含收合的先前未完成與未指定日期）、快速新增、完成／取消完成、滑動操作、任務詳情（備註、日期、Project）、Projects 列表，以及同步設定。
+原生 SwiftUI App，資料存在裝置上的 SQLite（GRDB），離線時可照常新增和完成任務，連上同步 Worker 後在背景送出待送佇列並拉取遠端異動。目前是開發中的版本，分頁包含：
+
+- 今日：今日清單（含收合的先前未完成與未指定日期）、快速新增、完成／取消完成、滑動操作，以及任務詳情（備註、日期、Project）。
+- Boards：新增、改名、編輯圖示與顯示的 Project、刪除，點進去是該 Board 的今日清單。
+- Projects：新增與編輯名稱和顏色、拖曳排序、刪除，點進去是該 Project 的任務。
+- 搜尋：依標題與備註搜尋全部任務，結果依逾期、未完成、已完成分組。
+- 設定：同步設定、同步衝突、統計（各狀態數量、最近 7 天完成數、各 Project 任務數，使用 Swift Charts），以及最近刪除（可復原並顯示剩餘天數）。
+
+今日、Board 與 Project 清單都可以按「選取」多選任務，批次指定 Project、排到今天、完成或刪除；批次操作在同一個交易中進行，任一任務版本不符時全部不儲存。完成任務時有觸覺回饋。所有列都有 VoiceOver 標籤，文字跟隨動態字級。
 
 ## 結構
 
@@ -17,6 +25,23 @@ apple/
 ```
 
 FamoKit 對應 `internal/tasks` 與 `internal/syncclient`：任務以 JSON 文件保存，欄位與 Go 版相同；每次寫入都要帶上讀到的版本號，版本不符時回報衝突。待送佇列由 SQLite trigger 在同一個交易中寫入 `sync_outbox`，所以 App 結束或當機也不會遺失異動。同步規則見 [docs/sync.md](../docs/sync.md)。
+
+## 同步衝突
+
+衝突畫面列出每個衝突任務，並排顯示這台裝置與伺服器的差異。可以「保留我的」、「保留伺服器的」，或逐欄選擇後套用；也可以一次全部保留同一邊（同時處理 Project 與 Board 的衝突）。
+
+保留整個版本與 Go client 的 `ResolveSyncConflict` 相同：保留自己的版本時，以檢視過的遠端版本為基準重新排入待送佇列；保留伺服器的版本時直接寫入遠端快照。逐欄選擇的欄位與 Mac 和網頁版相同：
+
+| 欄位 | 任務 JSON |
+| --- | --- |
+| 標題 | `title` |
+| 備註 | `description` |
+| 日期 | `scheduled_date` |
+| Project | `project_id` |
+| 完成 | `completed_at`（依是否完成比較，保留所選那一邊的時間） |
+| 連結 | 整個 `links` 清單 |
+
+沒有選擇的欄位保留本機的值。合併後的草稿取代本機任務，並像保留自己的版本一樣以檢視過的遠端版本為基準送出，所以遠端再次修改時仍會產生新的衝突。任一邊刪除了任務，或伺服器沒有這個任務時，只能保留整個版本。全部選同一邊等同保留該版本。
 
 ## 需求
 
@@ -41,7 +66,7 @@ xcodebuild build -project apple/Famo.xcodeproj -scheme Famo \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 ```
 
-啟動參數加上 `-FamoDemoData` 會使用記憶體中的示範資料，不寫入模擬器的資料庫。
+啟動參數加上 `-FamoDemoData` 會使用記憶體中的示範資料（包含 Boards、最近刪除的任務與一個同步衝突），不寫入模擬器的資料庫。再加上 `-FamoScreen <名稱>` 可直接開啟某個畫面，名稱見 `RootView.swift` 的 `LaunchScreen`，例如 `board`、`statistics`、`conflict`。
 
 ## 在自己的 iPhone 執行（免費 Apple ID）
 
@@ -72,6 +97,8 @@ swift test --package-path apple/FamoKit
 - 每筆操作與變更都能用 Swift 型別往返序列化。
 - 本機新增、完成、刪除會產生與 fixture 相同的操作，最後的變更紀錄與 fixture 一致。
 - 舊版本的修改會與遠端完成及刪除衝突，解決後採用遠端的刪除紀錄。
+- 衝突的逐欄解決：差異欄位、合併後以遠端版本為基準送出並同步到另一台裝置、過期的檢視被拒絕、全部解決。
+- 搜尋分組、Board 篩選、統計與網頁版一致、最近刪除的剩餘天數、批次操作全有或全無，以及 `AppModel` 的批次、Board、Project 排序、復原與觸覺回饋。
 - 離線佇列在重開資料庫後仍保留、遺失回應時以相同操作 ID 重送、HTTP 429 依 `Retry-After` 暫停、批次送出、分頁拉取、拒絕單筆任務不阻擋其他任務，以及 Project 與 Board 集合的同步與衝突。
 
 也可以對本機 Worker 跑雙裝置整合測試。從 `sync/` 依 [docs/sync.md](../docs/sync.md#本機驗證) 啟動 `wrangler dev` 後：
@@ -99,4 +126,4 @@ node apple/scripts/generate-strings.mjs
 
 ## CI
 
-`.github/workflows/apple.yml` 在 `apple/**`、`sync/protocol-v1.json` 或 `web/src/lib/messages.ts` 變更時於 macOS runner 執行：FamoKit 測試、字串檢查、產生 Xcode 專案、不簽章的模擬器建置，並把示範資料的模擬器截圖上傳為 artifact。
+`.github/workflows/apple.yml` 在 `apple/**`、`sync/protocol-v1.json` 或 `web/src/lib/messages.ts` 變更時於 macOS runner 執行：FamoKit 測試、字串檢查、產生 Xcode 專案、不簽章的模擬器建置，並把示範資料下每個畫面的模擬器截圖（英文、繁體中文，以及最大動態字級）上傳為 `ios-simulator-screenshots` artifact。

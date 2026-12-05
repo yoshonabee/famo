@@ -21,6 +21,6 @@ let package = Package(
         // SwiftUI screens shared by the iOS app target. Kept in the package so
         // `swift build` type-checks them without an Xcode project.
         .target(name: "FamoUI", dependencies: ["FamoKit"]),
-        .testTarget(name: "FamoKitTests", dependencies: ["FamoKit"]),
+        .testTarget(name: "FamoKitTests", dependencies: ["FamoKit", "FamoUI"]),
     ]
 )

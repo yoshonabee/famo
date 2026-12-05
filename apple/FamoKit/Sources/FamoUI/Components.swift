@@ -12,8 +12,10 @@ extension Color {
 
 struct ProjectDot: View {
     var color: String
+    /// Grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 8
     var body: some View {
-        Circle().fill(Color(hex: color)).frame(width: 8, height: 8).accessibilityHidden(true)
+        Circle().fill(Color(hex: color)).frame(width: size, height: size).accessibilityHidden(true)
     }
 }
 
@@ -41,6 +43,7 @@ struct TaskRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
+                    .accessibilityLabel(accessibilityDescription)
                     .strikethrough(task.isCompleted)
                     .foregroundStyle(task.isCompleted ? .secondary : .primary)
                 if project != nil || (!task.scheduledDate.isEmpty && task.scheduledDate != today) {
@@ -56,11 +59,23 @@ struct TaskRow: View {
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 }
             }
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
+    }
+
+    /// One VoiceOver phrase: title, completion, Project, and date.
+    private var accessibilityDescription: String {
+        var parts = [task.title]
+        if task.isCompleted { parts.append(L10n.completed) }
+        if let project { parts.append(project.name) }
+        if !task.scheduledDate.isEmpty && task.scheduledDate != today {
+            parts.append(L10n.taskDateValue(displayDate(task.scheduledDate)))
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

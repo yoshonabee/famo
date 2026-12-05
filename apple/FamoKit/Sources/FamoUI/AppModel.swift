@@ -18,6 +18,11 @@ public final class AppModel {
 
     public private(set) var tasks: [FamoTask] = []
     public private(set) var projects: [Project] = []
+    public private(set) var boards: [Board] = []
+    /// Restorable deleted tasks, newest deletion first.
+    public private(set) var deletedTasks: [FamoTask] = []
+    /// Increments each time tasks are completed, to trigger haptic feedback.
+    public internal(set) var completionFeedback = 0
     public private(set) var syncStatus = SyncStatus()
     public private(set) var syncConfiguration: SyncConfiguration?
     public private(set) var indicator: SyncIndicator = .off
@@ -53,17 +58,12 @@ public final class AppModel {
                         settingsFile: SyncSettingsFile(url: support.appendingPathComponent("famo-sync.json")))
     }
 
-    /// An in-memory model with sample data for previews.
+    /// An in-memory model with sample data for previews and screenshots.
     public static func preview() -> AppModel {
-        let store = FamoStore(database: try! AppDatabase.inMemory())
-        let today = TaskDate.string(from: Date())
-        let yesterday = TaskDate.string(from: Date().addingTimeInterval(-86_400))
-        let home = try! store.createProject(name: "Home", color: "#4F9D69")
-        try! store.createTask(CreateTaskInput(title: "Pick up the repaired bike", scheduledDate: today, projectID: home.id))
-        try! store.createTask(CreateTaskInput(title: "Reply to the landlord", scheduledDate: today))
-        try! store.createTask(CreateTaskInput(title: "Renew library books", scheduledDate: yesterday))
-        let done = try! store.createTask(CreateTaskInput(title: "Water the plants", scheduledDate: today, projectID: home.id))
-        try! store.act(.complete, on: done.id, version: done.version)
+        let clock = DemoClock()
+        let store = FamoStore(database: try! AppDatabase.inMemory(
+            environment: FamoEnvironment(now: { clock.now }, newID: FamoEnvironment.randomID)))
+        try! DemoData.populate(store, clock: clock)
         return AppModel(store: store, credentials: MemoryCredentialStore(), settingsFile: nil)
     }
 
@@ -74,6 +74,8 @@ public final class AppModel {
         do {
             tasks = try store.tasks()
             projects = try store.projects()
+            boards = try store.boards()
+            deletedTasks = try store.recentlyDeleted()
             syncStatus = try store.syncStatus()
         } catch {
             lastError = error.localizedDescription
@@ -116,7 +118,11 @@ public final class AppModel {
     }
 
     public func toggleCompleted(_ task: FamoTask) {
-        write { try store.act(task.isCompleted ? .reopen : .complete, on: task.id, version: task.version) }
+        let completing = !task.isCompleted
+        if write({ try store.act(completing ? .complete : .reopen, on: task.id, version: task.version) }) != nil,
+           completing {
+            completionFeedback += 1
+        }
     }
 
     public func delete(_ task: FamoTask) {

@@ -8,11 +8,16 @@ struct FamoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(model: model)
+            RootView(model: model, screen: FamoApp.launchScreen)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() } else { model.resignedActive() }
         }
+    }
+
+    /// `-FamoScreen <name>` opens a screen at launch, for screenshots.
+    static var launchScreen: LaunchScreen {
+        UserDefaults.standard.string(forKey: "FamoScreen").flatMap(LaunchScreen.init(rawValue:)) ?? .today
     }
 
     /// `-FamoDemoData` starts with in-memory sample tasks (used for screenshots).

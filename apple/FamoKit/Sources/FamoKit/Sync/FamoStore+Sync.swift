@@ -204,6 +204,72 @@ extension FamoStore {
         }
     }
 
+    /// Resolves a task conflict field by field (see `ConflictField`).
+    ///
+    /// Choosing every field from one side is the same as keeping that whole
+    /// version. Otherwise the merged draft replaces the local task and is
+    /// queued against the inspected remote version, exactly like keeping the
+    /// local draft, so a further remote edit can conflict again.
+    public func resolveSyncConflict(taskID: String, localVersion: Int, remoteVersion: Int,
+                                    choices: [ConflictField: ConflictSide]) throws {
+        let sides = Set(ConflictField.allCases.map { choices[$0] ?? .local })
+        if sides.count == 1 {
+            return try resolveSyncConflict(taskID: taskID, localVersion: localVersion, remoteVersion: remoteVersion,
+                                           keepLocal: sides.first == .local)
+        }
+        let nowDate = environment.now()
+        try writer.write { db in
+            guard let row = try Row.fetchOne(db, sql: """
+                SELECT COALESCE(
+                    (SELECT document FROM tasks WHERE id=c.task_id),
+                    (SELECT document FROM sync_outbox WHERE task_id=c.task_id ORDER BY number DESC LIMIT 1)) AS local,
+                    c.remote FROM sync_conflicts c WHERE c.task_id=?
+                """, arguments: [taskID]) else { throw FamoError.sync("No sync conflict for this task") }
+            let localTask = try JSON.decode(FamoTask.self, from: row["local"] as String)
+            let remoteTask = try (row["remote"] as String?).map { try JSON.decode(FamoTask.self, from: $0) }
+            guard localTask.version == localVersion, (remoteTask?.version ?? 0) == remoteVersion else {
+                throw FamoError.sync("The sync conflict changed; read the sync status again")
+            }
+            let conflict = SyncConflict(taskID: taskID, local: localTask, remote: remoteTask)
+            guard conflict.allowsFieldChoices, let remoteTask else {
+                throw FamoError.invalid("Keep one whole version when the task was deleted")
+            }
+            var merged = ConflictMerge.merge(local: localTask, remote: remoteTask, choices: choices)
+            merged.updatedAt = Timestamp(nowDate)
+            for table in ["sync_outbox", "sync_conflicts", "sync_deferred"] {
+                try db.execute(sql: "DELETE FROM \(table) WHERE task_id=?", arguments: [taskID])
+            }
+            try Self.suppressTriggers(db, true)
+            try Self.writeRemoteTask(db, merged, now: nowDate)
+            try Self.suppressTriggers(db, false)
+            let document = try String.fetchOne(db, sql: "SELECT document FROM tasks WHERE id=?", arguments: [taskID])
+                ?? JSON.encode(merged)
+            try db.execute(sql: """
+                INSERT INTO sync_outbox(operation_id,task_id,base_version,document) VALUES(?,?,?,?)
+                """, arguments: [environment.newID(), taskID, remoteTask.version, document])
+            try db.execute(sql: """
+                INSERT INTO sync_versions(task_id,version) VALUES(?,?)
+                ON CONFLICT(task_id) DO UPDATE SET version=excluded.version
+                """, arguments: [taskID, remoteTask.version])
+        }
+    }
+
+    /// Keeps one side for every task conflict and the Project and Board
+    /// conflict, each resolved as if reviewed one at a time. Returns the
+    /// number of conflicts resolved.
+    @discardableResult
+    public func resolveAllSyncConflicts(keepLocal: Bool) throws -> Int {
+        let status = try syncStatus()
+        for conflict in status.conflicts {
+            try resolveSyncConflict(taskID: conflict.taskID, localVersion: conflict.local.version,
+                                    remoteVersion: conflict.remote?.version ?? 0, keepLocal: keepLocal)
+        }
+        guard let collection = status.collections?.conflict else { return status.conflicts.count }
+        try resolveCollectionConflict(localToken: collection.localToken, remoteVersion: collection.remote.version,
+                                      keepLocal: keepLocal)
+        return status.conflicts.count + 1
+    }
+
     // MARK: Internals
 
     static func suppressTriggers(_ db: Database, _ suppress: Bool) throws {
