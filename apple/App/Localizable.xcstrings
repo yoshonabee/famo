@@ -2125,6 +2125,312 @@
         }
       }
     },
+    "diagnostics": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics and privacy"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診斷與隱私"
+          }
+        }
+      }
+    },
+    "diagnosticsCrashDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the error type, a scrubbed stack trace, the Famo version, and the OS version. Never tasks, Projects, Boards, links, or e-mail."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只包含錯誤類型、已去識別的堆疊追蹤、Famo 版本和作業系統版本。不含任務、Project、Board、連結或電子郵件。"
+          }
+        }
+      }
+    },
+    "diagnosticsCrashReports": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send anonymous crash reports"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送匿名當機報告"
+          }
+        }
+      }
+    },
+    "diagnosticsDocs": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exactly what is sent is listed in docs/privacy-diagnostics.md in the Famo repository. Both options are off by default and you can turn them off at any time."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "實際傳送的內容列在 Famo 儲存庫的 docs/privacy-diagnostics.md。兩個選項預設都是關閉，隨時可以關閉。"
+          }
+        }
+      }
+    },
+    "diagnosticsInstallId": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install ID: %1$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安裝 ID：%1$@"
+          }
+        }
+      }
+    },
+    "diagnosticsLoadFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load the diagnostics settings."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取診斷設定。"
+          }
+        }
+      }
+    },
+    "diagnosticsLocalLog": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When Famo hits an error it always keeps a short local record in %1$@, with your home directory replaced by ~."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發生錯誤時，Famo 一律只在這台電腦的 %1$@ 留下一份簡短紀錄，並已將家目錄路徑以 ~ 取代。"
+          }
+        }
+      }
+    },
+    "diagnosticsNotice": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics notice"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診斷通知"
+          }
+        }
+      }
+    },
+    "diagnosticsNoticeBody": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can choose to send anonymous crash reports and usage statistics. Both are off, and nothing is sent until you turn them on in Settings."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以選擇傳送匿名當機報告和使用統計。兩者都預設關閉，在你到設定開啟之前不會傳送任何資料。"
+          }
+        }
+      }
+    },
+    "diagnosticsNoticeDismiss": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時不要"
+          }
+        }
+      }
+    },
+    "diagnosticsNoticeOpen": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open settings"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟設定"
+          }
+        }
+      }
+    },
+    "diagnosticsNoticeTitle": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help improve Famo"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "協助改善 Famo"
+          }
+        }
+      }
+    },
+    "diagnosticsResetInstallId": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset install ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重設安裝 ID"
+          }
+        }
+      }
+    },
+    "diagnosticsSaveFailed": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save the diagnostics settings. Try again."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法儲存診斷設定，請再試一次。"
+          }
+        }
+      }
+    },
+    "diagnosticsUnconfigured": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This build has no remote service configured, so no diagnostic data is ever sent."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個版本沒有設定遠端服務，不會傳送任何診斷資料。"
+          }
+        }
+      }
+    },
+    "diagnosticsUsageDescription": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only rough count ranges for a fixed set of events (such as launches and tasks created), a random install ID, the Famo version, and the OS version."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只包含固定幾種事件（例如啟動、新增任務）的粗略次數區間、隨機安裝 ID、Famo 版本和作業系統版本。"
+          }
+        }
+      }
+    },
+    "diagnosticsUsageStatistics": {
+      "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share anonymous usage statistics"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享匿名使用統計"
+          }
+        }
+      }
+    },
     "discardDraftAndReload": {
       "comment": "Generated from web/src/lib/messages.ts. Do not edit.",
       "extractionState": "manual",

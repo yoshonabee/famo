@@ -122,6 +122,23 @@ public enum L10n {
   public static func `deletedTaskDate`(_ p1: Any) -> String { tr("deletedTaskDate", " · Task date %1$@", p1) }
   public static var `deletedTaskList`: String { tr("deletedTaskList", "Recently deleted tasks") }
   public static var `deleting`: String { tr("deleting", "Deleting…") }
+  public static var `diagnostics`: String { tr("diagnostics", "Diagnostics and privacy") }
+  public static var `diagnosticsCrashDescription`: String { tr("diagnosticsCrashDescription", "Only the error type, a scrubbed stack trace, the Famo version, and the OS version. Never tasks, Projects, Boards, links, or e-mail.") }
+  public static var `diagnosticsCrashReports`: String { tr("diagnosticsCrashReports", "Send anonymous crash reports") }
+  public static var `diagnosticsDocs`: String { tr("diagnosticsDocs", "Exactly what is sent is listed in docs/privacy-diagnostics.md in the Famo repository. Both options are off by default and you can turn them off at any time.") }
+  public static func `diagnosticsInstallId`(_ p1: Any) -> String { tr("diagnosticsInstallId", "Install ID: %1$@", p1) }
+  public static var `diagnosticsLoadFailed`: String { tr("diagnosticsLoadFailed", "Could not load the diagnostics settings.") }
+  public static func `diagnosticsLocalLog`(_ p1: Any) -> String { tr("diagnosticsLocalLog", "When Famo hits an error it always keeps a short local record in %1$@, with your home directory replaced by ~.", p1) }
+  public static var `diagnosticsNotice`: String { tr("diagnosticsNotice", "Diagnostics notice") }
+  public static var `diagnosticsNoticeBody`: String { tr("diagnosticsNoticeBody", "You can choose to send anonymous crash reports and usage statistics. Both are off, and nothing is sent until you turn them on in Settings.") }
+  public static var `diagnosticsNoticeDismiss`: String { tr("diagnosticsNoticeDismiss", "Not now") }
+  public static var `diagnosticsNoticeOpen`: String { tr("diagnosticsNoticeOpen", "Open settings") }
+  public static var `diagnosticsNoticeTitle`: String { tr("diagnosticsNoticeTitle", "Help improve Famo") }
+  public static var `diagnosticsResetInstallId`: String { tr("diagnosticsResetInstallId", "Reset install ID") }
+  public static var `diagnosticsSaveFailed`: String { tr("diagnosticsSaveFailed", "Could not save the diagnostics settings. Try again.") }
+  public static var `diagnosticsUnconfigured`: String { tr("diagnosticsUnconfigured", "This build has no remote service configured, so no diagnostic data is ever sent.") }
+  public static var `diagnosticsUsageDescription`: String { tr("diagnosticsUsageDescription", "Only rough count ranges for a fixed set of events (such as launches and tasks created), a random install ID, the Famo version, and the OS version.") }
+  public static var `diagnosticsUsageStatistics`: String { tr("diagnosticsUsageStatistics", "Share anonymous usage statistics") }
   public static var `discardDraftAndReload`: String { tr("discardDraftAndReload", "Discard draft and load the latest version") }
   public static var `discardTitleAndReload`: String { tr("discardTitleAndReload", "Discard draft and load the latest title") }
   public static var `dismissNotice`: String { tr("dismissNotice", "Dismiss notice") }
