@@ -720,4 +720,14 @@ export const messages = {
   calendarMonth: ['{1} 月', '{1}'],
   yearRange: ['{1}–{2} 年', '{1}–{2}'],
   years: ['年份', 'Years'],
+  // Used by the native iOS app (apple/), which generates its strings from this file.
+  project: ['Project', 'Project'],
+  reopenTask: ['標記為未完成', 'Mark incomplete'],
+  syncClientID: ['Access Client ID', 'Access Client ID'],
+  syncClientSecret: ['Access Client Secret', 'Access Client Secret'],
+  syncCredentialsDescription: [
+    '憑證只會儲存在這台裝置的鑰匙圈。',
+    'Credentials are stored only in this device’s Keychain.',
+  ],
+  syncSettingsSavedNow: ['同步設定已儲存', 'Sync settings saved'],
 } as const
