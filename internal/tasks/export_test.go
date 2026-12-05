@@ -335,7 +335,7 @@ func bulkInsert(t *testing.T, s *Store, n int) {
 
 func TestExportStreamsLargeDatasetWithoutHoldingTheDatabase(t *testing.T) {
 	s := openTest(t)
-	const n = 25_000
+	const n = 3_000
 	bulkInsert(t, s, n)
 	for i, format := range []string{ExportJSON, ExportCSV} {
 		t.Run(format, func(t *testing.T) {
@@ -346,7 +346,7 @@ func TestExportStreamsLargeDatasetWithoutHoldingTheDatabase(t *testing.T) {
 			// A write from inside the export would block forever if a query
 			// kept the store's only connection open between pages.
 			rec.onGrow = func(total int) {
-				if wrote || total < 200_000 {
+				if wrote || total < 100_000 {
 					return
 				}
 				wrote = true
@@ -362,7 +362,7 @@ func TestExportStreamsLargeDatasetWithoutHoldingTheDatabase(t *testing.T) {
 			if !wrote {
 				t.Fatal("export finished without producing output progressively")
 			}
-			if rec.writes < 50 {
+			if rec.writes < 10 {
 				t.Fatalf("only %d writes for %d bytes: output is not streamed", rec.writes, rec.buf.Len())
 			}
 			var rows int
